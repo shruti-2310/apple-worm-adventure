@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal, RewardButton, Stars, CountUp, useCountdown, Spinner } from './bits';
 import Icon from './Icon';
 import WormMascot from './WormMascot';
@@ -10,7 +10,7 @@ import { PLACEMENT } from '../economy/rewardTypes';
 import { useOffer } from '../hooks/useOffer';
 import { useEconomy } from '../context/EconomyContext';
 
-const REASON = { body: 'Your worm ran into its own body.', spike: 'Ouch! Those thorns are sharp.', pit: 'Your worm fell into a pit.', saw: 'Ouch! The saw blade got you.', fall: 'Splash! Your worm fell into the lava.', imperfect: 'This level needs a perfect route: no bumping into obstacles.', moves: 'You ran out of moves.' };
+const REASON = { body: 'Your worm ran into its own body.', spike: 'Ouch! Those thorns are sharp.', pit: 'Your worm fell into a pit.', saw: 'Ouch! The saw blade got you.', fall: 'Splash! Your worm fell into the lava.', imperfect: 'This level needs a perfect route: no bumping into obstacles.', moves: 'You ran out of moves.', time: 'Time is up! The clock ran out.' };
 
 function MyWorm({ sad }) {
   const { user } = useAuth();
@@ -184,6 +184,24 @@ export function RewardClaimed({ amount, balance, label = 'Coins', onClose }) {
         {balance != null && <p className="muted center">New balance: <b><CountUp value={balance} from={Math.max(0, balance - amount)} /></b></p>}
         <button className="btn btn-primary btn-block" onClick={onClose}>Awesome</button>
       </div>
+    </Modal>
+  );
+}
+
+/** Optional, skippable "sponsored break" (mock). Only ever shown on the level-complete screen, server-approved, rate-limited. */
+export function SponsorBreak({ seconds = 5, onDone }) {
+  const [left, setLeft] = useState(seconds);
+  useEffect(() => {
+    if (left <= 0) return undefined;
+    const t = setTimeout(() => setLeft((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [left]);
+  return (
+    <Modal label="Sponsored break">
+      <p className="eyebrow">Sponsored break · demo ad</p>
+      <h2 className="modal-title">Quick break</h2>
+      <p className="muted center">This is a placeholder for a non-rewarded ad slot. It appears at most every few levels, never during a puzzle. {GAME_NAME} never needs you to watch ads to play.</p>
+      <button className="btn btn-primary btn-block" disabled={left > 0} onClick={onDone}>{left > 0 ? `Continue in ${left}s` : 'Continue'}</button>
     </Modal>
   );
 }

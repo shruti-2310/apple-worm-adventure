@@ -11,6 +11,14 @@ const { track } = require('./analytics');
  * nothing the browser sends can influence them. Every update is conditional (atomic) so a reward
  * can never be applied twice or applied to a session that is in the wrong state.
  */
+/** A revive on a timed level hands back half the clock, plus the real time spent on the fail screen / ad. */
+function reviveSeconds(session) {
+  const limit = session.initialState?.timeLimit;
+  if (!limit) return 0;
+  const gap = session.checkpointTimestamp ? Math.max(0, Math.ceil((Date.now() - new Date(session.checkpointTimestamp).getTime()) / 1000)) : 0;
+  return gap + Math.ceil(limit / 2);
+}
+
 async function applyEffect(user, opp, session, cfg) {
   const a = cfg.rewardedAd;
   const need = () => {
@@ -22,7 +30,7 @@ async function applyEffect(user, opp, session, cfg) {
       need();
       const s = await GameSession.findOneAndUpdate(
         { _id: session._id, status: 'failed', revivesUsed: { $lt: a.maxRevivesPerLevel } },
-        { $set: { status: 'active' }, $inc: { revivesUsed: 1, 'adCounters.REVIVE': 1 } },
+        { $set: { status: 'active' }, $inc: { revivesUsed: 1, 'adCounters.REVIVE': 1, timeExtra: reviveSeconds(session) } },
         { returnDocument: 'after' }
       );
       if (!s) throw new HttpError(409, 'Revive is no longer possible');

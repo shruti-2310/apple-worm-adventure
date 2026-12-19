@@ -100,6 +100,14 @@ router.post('/economy/reset', async (req, res) => {
   res.json({ config: cfg, budget: budgetModel(cfg) });
 });
 
+// Preview an email template (rendered with sample data) so admins can check the wording.
+router.get('/email-preview/:name', (req, res) => {
+  const emailService = require('../services/emailService');
+  if (!emailService.templates.includes(req.params.name)) throw new HttpError(404, 'Unknown template');
+  const m = emailService.render(req.params.name, { name: 'Sample', coins: 100, rewardType: 'DOUBLE_COINS', amount: 200, balance: 2850 });
+  res.json({ templates: emailService.templates, ...m });
+});
+
 // Re-prove a level is solvable using the same solver used at build time.
 router.get('/levels/:id/validate', (req, res) => {
   const level = core.getLevel(req.params.id);

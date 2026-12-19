@@ -23,7 +23,7 @@ export function skinVars(spec) {
 }
 
 // Worlds in level order (10 levels each). Later worlds reuse the five scenery themes.
-export const WORLD_NAMES = ['Green Forest', 'Candy Land', 'Crystal Cave', 'Frozen Valley', 'Dark Castle', 'Portal Peaks', 'Switch Works', 'Pressure Caves', 'Arrow Canyon', 'Block Yard', 'Grand Finale'];
+export const WORLD_NAMES = ['Green Forest', 'Candy Land', 'Crystal Cave', 'Frozen Valley', 'Dark Castle', 'Portal Peaks', 'Switch Works', 'Pressure Caves', 'Arrow Canyon', 'Block Yard', 'Grand Finale', 'Clockwork Grove'];
 export const artOfWorld = (w) => w % 5;
 export const worldOfLevel = (id) => Math.min(WORLD_NAMES.length - 1, Math.max(0, Math.floor((Number(id) - 1) / 10)));
 export const artOfLevel = (id) => artOfWorld(worldOfLevel(id));

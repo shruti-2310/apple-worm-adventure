@@ -3,7 +3,7 @@
 A full-stack grid puzzle game with a **server-verified rewarded-ad economy** (VELoop style).
 
 ## 1. Project overview
-Guide a worm to eat apples, grow, avoid traps and reach the portal across 110 solver-verified levels, with an admin level editor. React + Vite client, Express + MongoDB server, one shared game engine on both sides.
+Guide a worm to eat apples, grow, avoid traps and reach the portal across 120 solver-verified levels, with an admin level editor. React + Vite client, Express + MongoDB server, one shared game engine on both sides.
 
 The game name comes from one place: `VITE_GAME_NAME` (client, [gameConfig.js](client/src/config/gameConfig.js)) and `GAME_NAME` (server, [env.js](server/config/env.js)). Change them and rebuild: title, SEO/OG tags, PWA manifest, header, footer, logo, modals and server messages follow.
 
@@ -17,7 +17,9 @@ A **side-view gravity puzzle**. Each key press, swipe, click or D-pad press move
 - Apples: normal, golden (bonus score), mega (several segments), mystery (deterministic effect).
 - Obstacles: walls, spikes, pits, saw blades, moving blocks, locked gates, crumbling leaf bridges, ice, jelly, mushroom springs, teleporters, switches with doors, pressure plates with doors, one-way gates, pushable blocks.
 - Objectives: classic, collection, length, rescue, key and gate, limited moves, perfect route.
-- A Time apple is not included because there is no timed mode.
+- **Time apple (blue clock apple) and timed levels** (`timeLimit` in seconds, e.g. levels 111, 112, 118-120): the clock starts on the first move, each Time apple adds 5 seconds, a revive gives back half the clock. Time apples are never required. The clock is shown in the browser, but the server re-checks it: it refuses a time-out report that arrives before the clock could have run out, and refuses a completion that took far longer than the allowance (+20 s grace). Pausing is disabled on timed levels.
+- **Rotating spike** (`V`): deadly on every second move, so the route has to be timed. **Breakable brick** (`H`): only a worm of length 4 or more smashes through, so the worm has to eat first.
+- Leaf bridges (`C`) crumble after the worm leaves them, which covers the "bridge" and "breakable platform" ideas from the brief.
 
 ## 4. Game architecture
 ```
@@ -43,6 +45,7 @@ Data-driven ASCII maps in `levels.data.js`. Levels 1-10 are hand-made, 11-50 are
 | 41-50 | Dark Castle | expert |
 | 51-100 | Portal Peaks, Switch Works, Pressure Caves, Arrow Canyon, Block Yard (one new obstacle each) | bonus |
 | 101-110 | Grand Finale (two obstacles per level) | bonus |
+| 111-120 | Clockwork Grove: Time apples, rotating spikes, breakable bricks | bonus |
 
 Admins can build levels at `/admin/levels`. A level is stored only if the solver can finish it; published ones appear under "Community levels" and pay no coins or ranking.
 
@@ -70,7 +73,7 @@ All values are stored in MongoDB (`economyconfigs`) over defaults in [economyDef
 **How advertising supports rewards**: Rewarded ad → verified event → capped reward → ledger. The budget model (revenue per 1000 impressions × reward share ÷ coin value) gives the maximum coins one ad may pay; the admin dashboard shows liability against that budget.
 
 ## 7. Rewarded ads
-Opt-in only. No interstitials. Every level can be finished without ads. Both providers (`mock`, `mock-video`) are **mocks**, labelled in the UI; neither is a real ad network. `rewardedAd.secondProviderPercent` splits traffic between them.
+Rewarded ads are opt-in only and every level can be finished without ads. One optional, skippable **interstitial** slot exists (a mock "sponsored break", labelled as a demo). The server decides whether it may show (`POST /api/ads/interstitial`): only when a level-complete screen is closed, at most once every `interstitial.everyNLevels` levels, never inside the `interstitial.cooldownSeconds` cooldown (default 120 s) and never within `minSecondsAfterRewarded` of a rewarded ad. It never appears during play or before a restart. All values are editable under Admin -> Economy. Both providers (`mock`, `mock-video`) are **mocks**, labelled in the UI; neither is a real ad network. `rewardedAd.secondProviderPercent` splits traffic between them.
 
 ## 8. Ad placements
 `REVIVE, DOUBLE_SCORE, DOUBLE_COINS, EXTRA_MOVES, HINT, BOOSTER, DAILY_REWARD, COSMETIC_UNLOCK`
@@ -120,7 +123,10 @@ Collections: users, playerprogresses, gamesessions, adopportunities, rewardtrans
 bcrypt password hashes, JWT (Bearer header and httpOnly cookie, `secure` in production), protected routes, `admin` role for the `ADMIN_EMAIL` account, rate limiting, helmet, CORS limited to `CLIENT_ORIGIN`.
 
 ## 14. Anti-cheat
-Move-log replay; rejected: incomplete or malformed logs, impossible speed, fewer moves than the solver optimum, locked levels, other users' sessions, duplicate completion, replayed or forged ad events, out-of-range economy edits.
+Move-log replay; rejected: incomplete or malformed logs, impossible speed, fewer moves than the solver optimum, locked levels, other users' sessions, duplicate completion, replayed or forged ad events, out-of-range economy edits, time-outs reported too early and timed runs that took far longer than the clock allows.
+
+### Email
+`server/services/emailService.js` holds the templates (welcome email on signup). They always use `GAME_NAME`. The transport is a **mock**: it logs the message and records an `email_sent` event; plug a real provider into `send()`. Admins can preview a template at `GET /api/admin/email-preview/welcome`.
 
 ## 15. Environment variables
 See [.env.example](.env.example). Required: `VITE_GAME_NAME`, `VITE_API_URL`, `GAME_NAME`, `MONGODB_URI`, `JWT_SECRET`. Also `CLIENT_ORIGIN`, `ADMIN_EMAIL`, `AD_PROVIDER`, `AD_PROVIDER_SECRET`. Real `.env` files are git-ignored.
@@ -166,8 +172,9 @@ Not recorded yet.
 - A modified client could leave invalid attempts out of its move log and earn the perfect-route bonus.
 - Offline mode is practice only (nothing saved or rewarded). The service worker runs in production builds.
 - The reward budget model allows about 2 coins per ad at the default values, well below what ads pay out; tune `budget.coinValueUsd` or reward values with real revenue data.
-- Level editor layouts cannot include moving saws or moving blocks.
-- Not built: timed mode (and so the Time apple), email.
+- Email is a mock transport (no real provider connected). The interstitial is a mock slot, not a real ad network.
+- The timed clock runs in the browser; the server only enforces a generous upper bound, so a cheater can at most gain the grace time.
+- Admin lists show the latest 100 rows from the server and page through them 10 at a time.
 
 ## Why MERN
 One language across client, server and the shared engine, so the server validates moves with the exact code the browser runs. MongoDB suits admin-editable economy config and append-only ledgers.

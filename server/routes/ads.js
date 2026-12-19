@@ -4,7 +4,10 @@ const router = require('express').Router();
 const { protect } = require('../middleware/auth');
 const ads = require('../services/ads/rewardedAdService');
 
+const interstitial = require('../services/ads/interstitialService');
+
 router.use(protect);
+router.post('/interstitial', async (req, res) => res.json(await interstitial.decide(req.user)));
 router.post('/mock/start', async (req, res) => {
   const opp = await ads.adStarted(req.user, req.body?.opportunityId);
   res.json({ status: opp.status });

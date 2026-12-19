@@ -14,6 +14,7 @@ const { activeEvent } = require('../config/events');
 const { track } = require('./analytics');
 
 const MAX_LOG = 4000;
+const TIME_GRACE_SECONDS = 20; // reading the level + network before the first move starts the client clock
 
 function cleanLog(log) {
   if (!Array.isArray(log) || log.length > MAX_LOG || log.some((t) => typeof t !== 'string' || t.length !== 1 || !'UDLRZ'.includes(t)))
@@ -55,7 +56,7 @@ async function startSession(user, levelId, { daily = false, custom = null } = {}
   const first = (await GameSession.countDocuments({ userId: user._id })) === 0;
   const session = await GameSession.create({
     userId: user._id, levelId: level.id, daily: day, custom, variant: variantFor(user._id, cfg), undoAllowance: cfg.freeUndosPerLevel,
-    initialState: { level: level.id, par: level.par, objective: level.objective, moveLimit: level.moveLimit },
+    initialState: { level: level.id, par: level.par, objective: level.objective, moveLimit: level.moveLimit, timeLimit: level.timeLimit || null },
   });
   if (!special) await PlayerProgress.updateOne({ userId: user._id, levelId: level.id }, { $inc: { attempts: 1, restarts: restarted ? 1 : 0 } }, { upsert: true });
   if (first) await track(user._id, 'game_started');
@@ -64,7 +65,10 @@ async function startSession(user, levelId, { daily = false, custom = null } = {}
 }
 
 /** Replays the client's move log with the shared engine and reports the verified outcome. */
-async function reportEnd(user, sessionId, log) {
+/** Seconds a timed level allows for this run (base + Time apples + clock a revive gave back). */
+const allowedSeconds = (level, st, session) => level.timeLimit + st.timeApples * core.TIME_BONUS_SECONDS + (session.timeExtra || 0);
+
+async function reportEnd(user, sessionId, log, timeout = false) {
   const session = await ownSession(user, sessionId);
   cleanLog(log);
   const level = await levelFor(session);
@@ -75,9 +79,12 @@ async function reportEnd(user, sessionId, log) {
   const r = core.replay(level, log, session.extraMoves);
   if (!r.wellFormed) throw new HttpError(400, 'Move log is not a valid run');
   const st = r.state;
-  if (st.status !== 'failed' && st.status !== 'out_of_moves') throw new HttpError(400, 'The run has not failed');
-  // Checkpoint = last safe state: for a fatal move, everything before it; for out-of-moves, the full run.
-  const checkpoint = st.status === 'failed' ? log.slice(0, r.endedAt) : log.slice();
+  // A timed run can also end because the clock ran out. The server only believes it when enough real time has passed.
+  const timedOut = timeout === true && !!level.timeLimit && st.status === 'playing' && (Date.now() - session.startTime.getTime()) / 1000 >= allowedSeconds(level, st, session) - 1;
+  if (!timedOut && st.status !== 'failed' && st.status !== 'out_of_moves') throw new HttpError(400, 'The run has not failed');
+  if (timedOut) { st.status = 'failed'; st.reason = 'time'; }
+  // Checkpoint = last safe state: for a fatal move, everything before it; for out-of-moves or time-out, the full run.
+  const checkpoint = st.status === 'failed' && !timedOut ? log.slice(0, r.endedAt) : log.slice();
   const upd = await GameSession.findOneAndUpdate(
     { _id: session._id, status: 'active' },
     { status: st.status, checkpointMoves: checkpoint, checkpointMove: checkpoint.length, checkpointScore: st.score, checkpointTimestamp: new Date(), invalidAttempts: st.invalid },
@@ -106,6 +113,8 @@ async function complete(user, sessionId, log) {
   if (r.undos > session.undoAllowance) return flag('undo_limit');
   const elapsedMs = Date.now() - session.startTime.getTime();
   if (elapsedMs < st.moves * cfg.minMsPerMove) return flag('impossible_speed');
+  // Timed level: the clock is shown in the browser, but the server refuses runs that took far longer than allowed.
+  if (level.timeLimit && elapsedMs / 1000 > allowedSeconds(level, st, session) + TIME_GRACE_SECONDS) return flag('timed_out');
   if (st.moves < level.par) return flag('beats_optimal'); // fewer moves than the solver-proven optimum is impossible
 
   const meta = { revives: session.revivesUsed, hints: session.hintsUsed, undos: r.undos };

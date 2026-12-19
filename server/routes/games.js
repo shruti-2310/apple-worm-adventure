@@ -25,7 +25,7 @@ router.get('/history', async (req, res) => {
 });
 router.get('/:id', async (req, res) => res.json({ session: sessionPublic(await games.ownSession(req.user, req.params.id)) }));
 
-router.post('/:id/fail', async (req, res) => res.json(await games.reportEnd(req.user, req.params.id, req.body?.moves)));
+router.post('/:id/fail', async (req, res) => res.json(await games.reportEnd(req.user, req.params.id, req.body?.moves, req.body?.timeout === true)));
 router.post('/:id/complete', async (req, res) => res.json(await games.complete(req.user, req.params.id, req.body?.moves)));
 router.post('/:id/hint', async (req, res) => res.json(await games.hint(req.user, req.params.id, req.body?.moves, req.body?.method === 'credit' ? 'credit' : 'coins')));
 router.post('/:id/booster', async (req, res) => res.json(await games.buyBooster(req.user, req.params.id)));

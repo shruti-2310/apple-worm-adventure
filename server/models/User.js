@@ -18,6 +18,8 @@ const userSchema = new mongoose.Schema(
     lastDailyClaim: { type: Date, default: null },
     dailyAdBonusDate: { type: String, default: null },
     lastChallengeDay: { type: String, default: null },
+    lastInterstitialAt: { type: Date, default: null },
+    levelsSinceInterstitial: { type: Number, default: 0 },
     friendCode: { type: String, unique: true, sparse: true },
     friends: { type: [mongoose.Schema.Types.ObjectId], default: [] },
     lastSpinDate: { type: String, default: null },

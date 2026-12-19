@@ -43,6 +43,13 @@ module.exports = {
     opportunityTtlSeconds: 300,
     mockMinWatchSeconds: 5,
   },
+  // Interstitials (non-rewarded, optional): only on the level-complete screen, never during play.
+  interstitial: {
+    enabled: true,
+    cooldownSeconds: 120, // INTERSTITIAL_COOLDOWN_SECONDS
+    everyNLevels: 3, // at most one per this many completed levels
+    minSecondsAfterRewarded: 90, // never right after a rewarded ad
+  },
   // Reward budget model: expected ad revenue -> reward allocation -> max coin liability.
   budget: {
     revenuePer1000RewardedImpressionsUsd: 12, // tune with real eCPM data

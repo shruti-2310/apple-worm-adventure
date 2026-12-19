@@ -16,6 +16,38 @@ export const AppleArt = ({ type = 'a' }) => {
     </svg>
   );
 };
+/** Time apple: a blue apple with a clock face (adds seconds on timed levels). */
+export const ClockAppleArt = () => (
+  <svg viewBox="0 0 40 40" className="art apple apple-Y">
+    <ellipse cx="20" cy="36" rx="9" ry="2" fill="#000" opacity=".12" />
+    <circle cx="20" cy="23" r="12" fill="#3FA9F5" />
+    <path d="M20 11c0-4 2-6 5-6" stroke="#4A7A2C" strokeWidth="2.6" fill="none" strokeLinecap="round" />
+    <ellipse cx="26" cy="8" rx="4" ry="2.2" fill="#6DB33F" transform="rotate(-20 26 8)" />
+    <circle cx="20" cy="23" r="8" fill="#fff" />
+    <path d="M20 17v6l4 2.5" stroke="#1d5f99" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+/** Rotating spike: the blades swing out every second move (red = deadly right now). */
+export const RotSpikeArt = ({ on }) => (
+  <svg viewBox="0 0 40 40" className={`art rot-spike ${on ? 'on' : 'off'}`}>
+    <circle cx="20" cy="30" r="7" fill="#5b6470" stroke="#2f3640" strokeWidth="2" />
+    <g className="rs-blades" style={{ transformOrigin: '20px 30px' }}>
+      {[-90, -30, 30, 90, 150, 210].map((a) => (
+        <path key={a} transform={`rotate(${a} 20 30)`} d={on ? 'M17 24 L20 5 L23 24z' : 'M18 24 L20 17 L22 24z'} fill={on ? '#E0285A' : '#9aa3ad'} stroke={on ? '#8E1236' : '#5b6470'} strokeWidth="1.4" strokeLinejoin="round" />
+      ))}
+    </g>
+    <circle cx="20" cy="30" r="2.6" fill={on ? '#ffd1de' : '#d4d9df'} />
+  </svg>
+);
+/** Breakable brick: cracked stone that gives way to a worm of length 4 or more. */
+export const BrickArt = () => (
+  <svg viewBox="0 0 40 40" className="art brick">
+    <rect x="1" y="2" width="38" height="36" rx="5" fill="#c98a5a" stroke="#7a4a26" strokeWidth="2" />
+    <path d="M1 14h38M1 26h38M13 2v12M27 14v12M13 26v12" stroke="#7a4a26" strokeWidth="1.8" />
+    <path d="M22 4l-4 8 5 4-4 9" stroke="#3b2210" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    <rect x="4" y="5" width="8" height="3" rx="1.5" fill="#fff" opacity=".28" />
+  </svg>
+);
 export const WallArt = () => (
   <svg viewBox="0 0 40 40" className="art wall">
     <ellipse cx="20" cy="37" rx="15" ry="3" fill="#000" opacity=".18" />

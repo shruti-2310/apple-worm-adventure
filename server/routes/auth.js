@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const mailer = require('../services/emailService');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
@@ -26,6 +27,7 @@ router.post('/register', async (req, res) => {
   const cfg = await getConfig();
   if (cfg.welcomeBonusCoins > 0) await credit(user._id, cfg.welcomeBonusCoins, { type: 'BONUS', source: 'WELCOME', referenceId: 'welcome', description: `Welcome to ${GAME_NAME}` });
   await track(user._id, 'user_registered');
+  mailer.send({ to: user.email, template: 'welcome', data: { name: user.name, coins: cfg.welcomeBonusCoins }, userId: user._id });
   const fresh = await User.findById(user._id);
   const token = sign(user);
   res.cookie('token', token, cookieOpts).status(201).json({ token, user: fresh.toPublic() });

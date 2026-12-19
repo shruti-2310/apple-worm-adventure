@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { parseLevel, remainingItems, moverCells, objectiveMet, step, plateHeld } from '../game/core/engine';
-import { AppleArt, SpikeArt, PitArt, GateArt, KeyArt, LadybugArt, BlockArt, CrateArt, PortalArt, LeafArt, MushroomArt, BoxArt, MechTile } from './Tiles';
+import { parseLevel, remainingItems, moverCells, objectiveMet, step, plateHeld, spikeActive } from '../game/core/engine';
+import { AppleArt, SpikeArt, PitArt, GateArt, KeyArt, LadybugArt, BlockArt, CrateArt, PortalArt, LeafArt, MushroomArt, BoxArt, MechTile, ClockAppleArt, RotSpikeArt, BrickArt } from './Tiles';
 import { ParticleLayer } from './Particles';
 import { skinSpec } from '../economy/cosmetics';
 import SnakePart from './SnakePart';
@@ -28,7 +28,7 @@ function hintCells(level, state, path) {
   });
 }
 
-const StaticGrid = memo(function StaticGrid({ level, portalActive, crumbled, switched, plateOn }) {
+const StaticGrid = memo(function StaticGrid({ level, portalActive, crumbled, switched, plateOn, spikeOn, broken }) {
   const p = parseLevel(level);
   const solid = (r, c) => r >= 0 && c >= 0 && r < p.rows && c < p.cols && ('#IJ'.includes(p.grid[r][c]));
   const cells = [];
@@ -51,6 +51,8 @@ const StaticGrid = memo(function StaticGrid({ level, portalActive, crumbled, swi
           {t === 'P' && <PortalArt active={portalActive} />}
           {t === 'C' && <LeafArt gone={!!(crumbled & (1 << p.leafIndex[r + ',' + c]))} />}
           {t === 'S' && <MushroomArt />}
+          {t === 'V' && <RotSpikeArt on={spikeOn} />}
+          {t === 'H' && !(broken & (1 << p.brickIndex[r + ',' + c])) && <BrickArt />}
           <MechTile t={t} switched={switched} plateOn={plateOn} />
         </div>
       );
@@ -106,12 +108,12 @@ export default function Board({ level, state, hint, fx, onClickCell, particleRef
       aria-label={`Puzzle board ${p.rows} by ${p.cols}`}
     >
       <div className="lava" aria-hidden="true"><i /><i /><i /></div>
-      <StaticGrid level={level} portalActive={met} crumbled={state.crumbled || 0} switched={state.switched} plateOn={plateHeld(level, state)} />
+      <StaticGrid level={level} portalActive={met} crumbled={state.crumbled || 0} switched={state.switched} plateOn={plateHeld(level, state)} spikeOn={spikeActive(state.moves + 1)} broken={state.broken || 0} />
       {state.boxes.map((b, i) => <div key={`b${i}`} className="obj mover" style={cellPos(b[0], b[1])}><BoxArt /></div>)}
       {gateOpen && p.grid.flatMap((row, r) => row.map((t, c) => (t === 'L' ? <div key={`g${r}${c}`} className="obj" style={cellPos(r, c)}><GateArt open /></div> : null)))}
       {items.map((it) => (
         <div key={`i${it.r}-${it.c}`} className="obj item" style={cellPos(it.r, it.c)}>
-          {it.type === 'K' ? <KeyArt /> : it.type === 'R' ? <LadybugArt /> : <AppleArt type={it.type} />}
+          {it.type === 'K' ? <KeyArt /> : it.type === 'R' ? <LadybugArt /> : it.type === 'Y' ? <ClockAppleArt /> : <AppleArt type={it.type} />}
         </div>
       ))}
       {p.movers.map((mv, i) => { const rs = mv.path.map((q) => q[0]), cs = mv.path.map((q) => q[1]); return <div key={`rail${i}`} className="rail" style={{ top: `calc(var(--cell) * ${Math.min(...rs) + 0.5})`, left: `calc(var(--cell) * ${Math.min(...cs) + 0.5})`, width: `calc(var(--cell) * ${Math.max(...cs) - Math.min(...cs)})`, height: `calc(var(--cell) * ${Math.max(...rs) - Math.min(...rs)})` }} />; })}
