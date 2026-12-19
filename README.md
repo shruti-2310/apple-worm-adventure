@@ -138,7 +138,12 @@ cd server && node scripts/e2e.js     # end-to-end tests (in-memory MongoDB)
 Node 22.12+.
 
 ## 16. Deployment
-Not deployed yet.
+Live:
+- Frontend (Vercel): https://apple-worm-adventure-eight.vercel.app
+- Backend (Render): https://apple-worm-adventure-api-57ij.onrender.com
+- Database: MongoDB Atlas (free M0 cluster)
+
+Setup used:
 - Backend (Render): root `server`, build `npm install`, start `npm start`, set the server variables (`CLIENT_ORIGIN` = frontend URL).
 - Frontend (Vercel): root `client`, build `npm run build`, output `dist`, set `VITE_GAME_NAME` and `VITE_API_URL` (backend URL + `/api`). Add a rewrite of all paths to `/index.html`.
 
