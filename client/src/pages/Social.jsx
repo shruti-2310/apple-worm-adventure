@@ -85,13 +85,26 @@ export function Achievements() {
   useEffect(() => { getAchievements().then((d) => setList(d.achievements)).catch(() => setList([])); }, []);
   if (!list) return <Spinner />;
   const got = list.filter((a) => a.unlocked).length;
+  const feat = list.filter((a) => a.unlocked).slice(-1)[0] || [...list].sort((a, b) => (b.progress?.have || 0) / (b.progress?.need || 1) - (a.progress?.have || 0) / (a.progress?.need || 1))[0];
   const shown = list.filter((a) => filter === 'all' || (filter === 'done') === !!a.unlocked);
   return (
     <div className="fill">
       <div className="seg-tabs" role="tablist" style={{ width: 'min(480px, 100%)' }}>
         {[['all', 'All'], ['done', 'Completed'], ['todo', 'In progress']].map(([k, l]) => <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>)}
       </div>
-      <p className="lead">{got} / {list.length} unlocked. Each one pays a small coin bonus once.</p>
+      <div className="ach-head">
+        <div className="card ach-feat panel">
+          <div className="hex" aria-hidden="true">{ICONS[feat.key] || '🏆'}</div>
+          <b>{feat.name}</b>
+          <p>{feat.description}</p>
+          {feat.unlocked ? <span className="ok">Unlocked ✓</span> : <span className="muted small">Next up · +{feat.coins} coins</span>}
+        </div>
+        <div className="card ach-prog panel">
+          <b>{got} / {list.length} badges unlocked</b>
+          <div className="bar" role="progressbar" aria-valuenow={got} aria-valuemax={list.length}><div style={{ width: `${(got / Math.max(1, list.length)) * 100}%` }} /></div>
+          <span className="muted small">Each one pays a small coin bonus once.</span>
+        </div>
+      </div>
       {shown.length === 0 && <p className="lead">Nothing here yet.</p>}
       <div className="ach-grid">
         {shown.map((a) => {

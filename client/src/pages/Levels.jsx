@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTitle } from '../hooks/useTitle';
 import { TOTAL_LEVELS, getLevel } from '../game/core/levels';
 import { getProgress } from '../services/gameService';
 import IslandArt from '../components/Islands';
+import { ForestArt } from '../components/Forest';
 import { WORLD_NAMES, worldOfLevel, artOfWorld } from '../economy/cosmetics';
 import { getCustomLevels } from '../services/gameService';
 import * as audio from '../game/audio';
@@ -22,6 +23,7 @@ export default function Levels() {
   const [prog, setProg] = useState({});
   const [chapter, setChapter] = useState(() => Math.floor(worldOfLevel(current) / 5));
   const [community, setCommunity] = useState([]);
+  const rowRef = useRef(null);
   useEffect(() => { getCustomLevels().then((d) => setCommunity(d.levels)).catch(() => {}); }, []);
   useEffect(() => {
     getProgress().then((d) => setProg(Object.fromEntries((d.progress || []).map((p) => [p.levelId, p])))).catch(() => {});
@@ -50,10 +52,23 @@ export default function Levels() {
 
   return (
     <div className="fill">
-    <div className="seg-tabs" role="tablist">
-      {['Levels 1-50', 'Levels 51-100', 'Finale 101-110'].map((label, i) => (
-        <button key={label} role="tab" aria-selected={chapter === i} className={chapter === i ? 'on' : ''} onClick={() => { audio.play('click'); setChapter(i); setOpen(i * 5); }}>{label}</button>
-      ))}
+    <div className="wcards" role="tablist" aria-label="Worlds">
+      <button className="wc-arrow" aria-label="Previous worlds" onClick={() => rowRef.current?.scrollBy({ left: -300, behavior: 'smooth' })}>‹</button>
+      <div className="wc-row" ref={rowRef}>
+        {WORLD_NAMES.map((name, w) => {
+          const first = w * 10 + 1;
+          const locked = first > user.currentLevel;
+          const done = Array.from({ length: 10 }, (_, i) => prog[first + i]).filter((p) => p?.completed).length;
+          return (
+            <button key={name} role="tab" aria-selected={w === open} aria-label={`${name}, ${done} of 10 levels${locked ? ', locked' : ''}`} className={`wc ${w === open ? 'on' : ''} ${locked ? 'locked' : ''}`} onClick={() => { audio.play('click'); setChapter(Math.floor(w / 5)); setOpen(w); }}>
+              <span className="forest-mini" data-world={artOfWorld(w)}><ForestArt /></span>
+              <span className="wc-name">{name}</span>
+              <span className="wc-foot">{locked ? '🔒' : '⭐'} {done} / 10</span>
+            </button>
+          );
+        })}
+      </div>
+      <button className="wc-arrow" aria-label="Next worlds" onClick={() => rowRef.current?.scrollBy({ left: 300, behavior: 'smooth' })}>›</button>
     </div>
     <div className="worlds">
       {WORLD_NAMES.slice(chapter * 5, chapter * 5 + 5).map((name, i) => {

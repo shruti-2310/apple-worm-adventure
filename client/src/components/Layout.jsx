@@ -35,7 +35,7 @@ function TopBar() {
       <Link to="/dashboard" className="brand" aria-label={`${GAME_NAME} home`}><AppleIcon size={30} /><span className="brand-name">{GAME_NAME.toLowerCase()}</span></Link>
       {title ? <h1 className="ribbon">{title}</h1> : <span />}
       <div className="pills">
-        <Link to="/wallet" className="pill" aria-label="Wallet"><Icon name="coin" size={18} /> {user.coins.toLocaleString()}</Link>
+        <Link to="/rewards" className="pill" aria-label="Wallet and rewards"><Icon name="coin" size={18} /> {user.coins.toLocaleString()}<span className="plus" aria-hidden="true">+</span></Link>
         <span className="pill hide-sm" aria-label="Total stars"><span className="gold">★</span> {user.totalStars}</span>
         <Link to="/profile" className="ava" aria-label="Profile">{(user.name || '?').slice(0, 1).toUpperCase()}</Link>
         <Link to="/settings" className="round-ic" aria-label="Settings"><Icon name="settings" size={18} /></Link>
@@ -66,7 +66,7 @@ export default function Layout() {
   const open = pathname === '/' || pathname === '/login' || pathname === '/register';
   return (
     <div className={`app ${user ? '' : 'guest'}`}>
-      <Forest world={world} dim={pathname === '/' ? 0.08 : user ? 0.42 : 0.25} />
+      <Forest world={world} dim={pathname === '/' ? 0.04 : user ? 0.1 : 0.2} />
       {user && !open && <TopBar />}
       <main className="page"><div key={pathname} className="page-enter"><Outlet /></div></main>
       <footer className="site-foot">© {new Date().getFullYear()} {GAME_NAME} · <Link to="/help">Help</Link> · <Link to="/settings">Settings</Link></footer>
