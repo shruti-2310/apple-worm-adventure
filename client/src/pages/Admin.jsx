@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Routes, Route } from 'react-router-dom';
+import { createPortal } from 'react-dom';
+import { NavLink, Link, Routes, Route, useLocation } from 'react-router-dom';
+import './admin.css';
 import { GAME_NAME } from '../config/gameConfig';
 import { useTitle } from '../hooks/useTitle';
 import { get, put, post } from '../services/api';
@@ -8,7 +10,8 @@ import { useEconomy } from '../context/EconomyContext';
 import { Spinner } from '../components/bits';
 import LevelEditor from './LevelEditor';
 
-const Tile = ({ l, v, sub }) => <div className="card stat"><b>{v}</b><span className="muted">{l}</span>{sub && <small className="muted">{sub}</small>}</div>;
+const Tile = ({ l, v, sub }) => <div className="card stat"><span className="muted">{l}</span><b>{v}</b>{sub && <small className="muted">{sub}</small>}</div>;
+const NAV = [['/admin', 'Overview', '◧'], ['/admin/economy', 'Economy', '◎'], ['/admin/rewards', 'Rewards', '✦'], ['/admin/analytics', 'Analytics', '▥'], ['/admin/levels', 'Level editor', '▦']];
 const PL = ['REVIVE', 'DOUBLE_SCORE', 'DOUBLE_COINS', 'EXTRA_MOVES', 'HINT', 'BOOSTER', 'DAILY_REWARD', 'COSMETIC_UNLOCK'];
 
 function Overview() {
@@ -37,7 +40,7 @@ function Overview() {
       <h3 className="section-title">Conversion by placement (all time)</h3>
       <div className="card list table">
         <div className="list-row head"><span>Placement</span><span>Offers</span><span>Completed</span><span>Granted</span><span>Conversion</span></div>
-        {PL.map((p) => { const r = d.allTime.byPlacement[p] || { offers: 0, completed: 0, granted: 0, conversionPct: 0 }; return <div key={p} className="list-row"><b>{p}</b><span>{r.offers}</span><span>{r.completed}</span><span>{r.granted}</span><span>{r.conversionPct}%</span></div>; })}
+        {PL.map((p) => { const r = d.allTime.byPlacement[p] || { offers: 0, completed: 0, granted: 0, conversionPct: 0 }; return <div key={p} className="list-row"><b>{p}</b><span>{r.offers}</span><span>{r.completed}</span><span>{r.granted}</span><span className="adm-pct"><i><u style={{ width: `${Math.min(100, r.conversionPct)}%` }} /></i>{r.conversionPct}%</span></div>; })}
       </div>
     </div>
   );
@@ -130,13 +133,22 @@ function AnalyticsAdmin() {
 
 export default function Admin() {
   useTitle('Admin');
-  return (
-    <div>
-      <h1 className="page-title">{GAME_NAME} · Admin</h1>
-      <div className="tabs">
-        <NavLink end to="/admin">Overview</NavLink><NavLink to="/admin/economy">Economy</NavLink><NavLink to="/admin/rewards">Rewards</NavLink><NavLink to="/admin/analytics">Analytics</NavLink><NavLink to="/admin/levels">Level editor</NavLink>
-      </div>
-      <Routes><Route index element={<Overview />} /><Route path="economy" element={<EconomyAdmin />} /><Route path="rewards" element={<RewardsAdmin />} /><Route path="analytics" element={<AnalyticsAdmin />} /><Route path="levels" element={<LevelEditor />} /></Routes>
-    </div>
+  const { pathname } = useLocation();
+  const current = NAV.find(([to]) => pathname.replace(/\/$/, '') === to) || NAV[0];
+  return createPortal(
+    <div className="adm">
+      <aside className="adm-side">
+        <div className="adm-brand"><span className="adm-logo">🍎</span><div><b>{GAME_NAME}</b><small>Admin console</small></div></div>
+        <nav>{NAV.map(([to, label, ic]) => <NavLink key={to} end to={to}><span>{ic}</span>{label}</NavLink>)}</nav>
+        <Link to="/dashboard" className="adm-back">← Back to game</Link>
+      </aside>
+      <section className="adm-main">
+        <header className="adm-top"><h1>{current[1]}</h1><span className="adm-live"><i />Live data</span></header>
+        <div className="adm-body">
+          <Routes><Route index element={<Overview />} /><Route path="economy" element={<EconomyAdmin />} /><Route path="rewards" element={<RewardsAdmin />} /><Route path="analytics" element={<AnalyticsAdmin />} /><Route path="levels" element={<LevelEditor />} /></Routes>
+        </div>
+      </section>
+    </div>,
+    document.body,
   );
 }
