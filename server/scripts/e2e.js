@@ -255,7 +255,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(an2.body.allTime.sessionsPerUser > 0 && an2.body.events.some((e) => e.name === 'booster_used'), 'engagement metrics and booster event');
 
   // --- 110 levels, editor, events, A/B test, second ad provider
-  ok(core.TOTAL_LEVELS === 110 && core.LEVELS.every((l) => l.id <= 50 || l.mechanics.length >= 1), '110 levels, the new ones carry a mechanic');
+  ok(core.TOTAL_LEVELS === 120 && core.LEVELS.every((l) => l.id <= 50 || l.mechanics.length >= 1), '120 levels, the new ones carry a mechanic');
   const unsolved = core.LEVELS.filter((l) => l.id > 50 && core.solve(l).path.length !== l.par);
   ok(!unsolved.length, 'every new level is solvable in par moves');
   const tele = core.getLevel(51);
@@ -291,6 +291,52 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(g2.status === 200 && w.body.adEventId.startsWith('mock-video_'), 'second ad provider serves and verifies');
   const an3 = (await call('GET', '/admin/analytics', null, A)).body.allTime;
   ok(an3.variants.some((v) => v.variant === 'B') && an3.providers.some((x) => x.provider === 'mock-video'), 'analytics split by variant and provider');
+
+  // --- v3 mechanics: Time apple, rotating spikes, breakable bricks, timed levels
+  const mk = (map, extra = {}) => ({ id: 901, map, wormDir: 'R', wormLen: 3, objective: { type: 'classic' }, moveLimit: null, movers: [], par: 1, ...extra });
+  const brick = mk(['######', '..@aHP', '######']);
+  ok(core.solve(brick).solvable && !core.solve({ ...brick, map: brick.map.map((r) => r.replaceAll('a', '.')) }).solvable, 'a brick only gives way after eating an apple (length 4)');
+  const spikes = mk(['.......', '#######', '..@.V.P', '#######', '.......']);
+  const spk = core.step(spikes, core.step(spikes, core.createState(spikes), 'R').state, 'R');
+  ok(spk.state.status === 'failed' && spk.state.reason === 'spike', 'a rotating spike is deadly on every second move');
+  const tmc = mk(['......', '......', '..@Y.P', '######', '......'], { timeLimit: 30 });
+  let tms = core.createState(tmc);
+  tms = core.step(tmc, tms, 'R').state;
+  ok(tms.timeApples === 1 && core.timeAllowance(tmc, tms) === 30 + core.TIME_BONUS_SECONDS, 'a Time apple adds seconds to the allowance');
+
+  // timed custom level: server clock rules
+  const timedDraft = { name: 'Timed test', map: ['........', '........', '........', '..@..aP.', '########', '........'], objective: { type: 'classic' }, timeLimit: 10, movers: [{ from: [0, 0], to: [0, 3], block: false }], published: true };
+  ok((await call('POST', '/admin/custom-levels', { ...timedDraft, timeLimit: 2 }, A)).status === 400, 'a time limit below the fastest solution is rejected');
+  ok((await call('POST', '/admin/custom-levels', { ...timedDraft, movers: [{ from: [0, 0], to: [1, 3] }] }, A)).status === 400, 'a moving obstacle must travel in a straight line');
+  const timedMade = await call('POST', '/admin/custom-levels', timedDraft, A);
+  ok(timedMade.status === 201, 'editor saves a timed level with a moving saw');
+  const GameSession = require('../models/GameSession');
+  const UT = (await reg('timed@test.dev', 'Timed')).token;
+  const tm1 = (await call('POST', '/games/start', { custom: timedMade.body.level.id }, UT)).body.session;
+  ok((await call('POST', `/games/${tm1.sessionId}/fail`, { moves: [], timeout: true }, UT)).status === 400, 'a time-out is not believed while the clock has not run out');
+  await GameSession.updateOne({ _id: tm1.sessionId }, { startTime: new Date(Date.now() - 600000) });
+  const tmf = await call('POST', `/games/${tm1.sessionId}/fail`, { moves: [], timeout: true }, UT);
+  ok(tmf.status === 200 && tmf.body.reason === 'time' && tmf.body.session.status === 'failed', 'a real time-out fails the run (reason: time)');
+  const tm2 = (await call('POST', '/games/start', { custom: timedMade.body.level.id }, UT)).body.session;
+  const tml = (await call('GET', `/levels/custom/${timedMade.body.level.id}`, null, UT)).body.level;
+  await GameSession.updateOne({ _id: tm2.sessionId }, { startTime: new Date(Date.now() - 600000) });
+  ok((await call('POST', `/games/${tm2.sessionId}/complete`, { moves: core.solve(tml).path }, UT)).status === 400, 'a run that took far longer than the clock allows is rejected');
+  const tm3 = (await call('POST', '/games/start', { custom: timedMade.body.level.id }, UT)).body.session;
+  await sleep(core.solve(tml).path.length * 45 + 100);
+  ok((await call('POST', `/games/${tm3.sessionId}/complete`, { moves: core.solve(tml).path }, UT)).status === 200, 'a timed run inside the allowance completes');
+
+  // interstitial policy: rare, server-decided, never right after a rewarded ad
+  await call('PUT', '/admin/economy', { interstitial: { everyNLevels: 2, cooldownSeconds: 0, minSecondsAfterRewarded: 0 } }, A);
+  const IT = (await reg('inter@test.dev', 'Inter')).token;
+  const in1 = await call('POST', '/ads/interstitial', {}, IT);
+  const in2 = await call('POST', '/ads/interstitial', {}, IT);
+  ok(in1.body.show === false && in2.body.show === true, 'interstitial appears only every N completed levels');
+  await call('PUT', '/admin/economy', { interstitial: { cooldownSeconds: 120, everyNLevels: 1 } }, A);
+  ok((await call('POST', '/ads/interstitial', {}, IT)).body.reason === 'cooldown', 'interstitial respects its cooldown');
+
+  // email templates use the configured game name
+  const emp = await call('GET', '/admin/email-preview/welcome', null, A);
+  ok(emp.status === 200 && emp.body.subject.includes(require('../config/env').GAME_NAME), 'email template uses GAME_NAME');
 
   console.log(`\n${pass} passed, ${fail} failed`);
   server.close();

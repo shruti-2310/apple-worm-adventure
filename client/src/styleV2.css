@@ -314,3 +314,19 @@
 .hx-tag.ok { background: linear-gradient(#8fdc4e, #3f9c22); border-color: #d9f5b4; color: #fff; }
 @media (max-width: 560px) { .hexwall { grid-template-columns: repeat(2, 1fr); } .hx-gem { width: 112px; height: 126px; } .hx-in span { font-size: 2.5rem; } }
 .ach-feat .hex { background: radial-gradient(circle at 35% 28%, #fff7c8, #ffcf4a 55%, #d98a0a); filter: drop-shadow(0 0 16px rgba(255,200,60,.85)); }
+
+/* ---- v3 mechanics: Time apple clock, rotating spikes, breakable bricks ---- */
+.hud-timer { font-weight: 800; color: #1d5f99; }
+.hud-timer.low { color: #d6264f; animation: timerPulse .5s ease-in-out infinite alternate; }
+@keyframes timerPulse { to { transform: scale(1.15); } }
+.rot-spike .rs-blades { transition: transform .35s ease; }
+.rot-spike.on .rs-blades { animation: rsSpin 1.2s linear infinite; }
+@keyframes rsSpin { to { transform: rotate(360deg); } }
+.cell .art.rot-spike { z-index: 3; filter: drop-shadow(0 3px 0 rgba(0,0,0,.2)); }
+.cell .art.brick { z-index: 3; }
+.apple-Y { animation: clockBob 1.6s ease-in-out infinite; }
+@keyframes clockBob { 50% { transform: translateY(-2px) rotate(-4deg); } }
+@media (prefers-reduced-motion: reduce) { .rot-spike.on .rs-blades, .apple-Y, .hud-timer.low { animation: none; } }
+.ed-grid button { position: relative; }
+.ed-mark { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; pointer-events: none; background: rgba(255,255,255,.35); }
+.ed-mark.end { background: rgba(255,200,200,.4); }

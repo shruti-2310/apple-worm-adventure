@@ -1,6 +1,7 @@
 // Builds client/src/game/core/levels.data.js
 //  - levels 1-10 are hand-designed (ASCII maps below)
 //  - levels 51-110 (scripts/bonusLevels.mjs) add teleporters, switches, plates, one-way gates and blocks
+//  - levels 111-120 (scripts/mechLevels.mjs) add Time apples, rotating spikes and breakable bricks
 //  - levels 11-50 are procedurally generated with a seeded RNG and ONLY accepted when the BFS solver
 //    proves they are solvable (and not trivially short). `par` is the solver's optimal move count.
 // Run: node scripts/buildLevels.mjs   (output is committed, so runtime never regenerates levels)
@@ -10,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { solve } from '../client/src/game/core/solver.js';
 import { createState, step } from '../client/src/game/core/engine.js';
 import { bonusLevels } from './bonusLevels.mjs';
+import { mechLevels } from './mechLevels.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OUT = process.env.LEVELS_OUT || path.join(here, '../client/src/game/core/levels.data.js');
@@ -337,7 +339,7 @@ for (let n = 11; n <= 50; n++) {
   report.push(`L${n} ${done.difficulty} ${done.objective.type} ${done.rows}x${done.cols} par=${done.par}${done.moveLimit ? ' limit=' + done.moveLimit : ''}`);
 }
 
-for (const l of bonusLevels()) {
+for (const l of [...bonusLevels(), ...mechLevels()]) {
   levels.push(l);
   report.push(`L${l.id} ${l.mechanics.join('+')} ${l.objective.type} ${l.rows}x${l.cols} par=${l.par}`);
 }

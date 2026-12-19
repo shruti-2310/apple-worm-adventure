@@ -44,10 +44,13 @@ function Overview() {
         <p>Coins granted via ads (all time): <b>{d.budget.adCoinsGranted}</b> / allowed <b>{d.budget.maxAllowedCoins}</b> {d.budget.withinBudget ? <span className="pos">· within budget</span> : <span className="neg">· OVER BUDGET: lower reward values</span>}</p>
       </div>
       <h3 className="section-title">Conversion by placement (all time)</h3>
-      <div className="card list table">
-        <div className="list-row head"><span>Placement</span><span>Offers</span><span>Completed</span><span>Granted</span><span>Conversion</span></div>
-        {PL.map((p) => { const r = d.allTime.byPlacement[p] || { offers: 0, completed: 0, granted: 0, conversionPct: 0 }; return <div key={p} className="list-row"><b>{p}</b><span>{r.offers}</span><span>{r.completed}</span><span>{r.granted}</span><span className="adm-pct"><i><u style={{ width: `${Math.min(100, r.conversionPct)}%` }} /></i>{r.conversionPct}%</span></div>; })}
-      </div>
+      <DataTable
+        cols={[
+          { label: 'Placement', render: (r) => <b>{r.placement}</b> }, { label: 'Offers', key: 'offers' }, { label: 'Completed', key: 'completed' }, { label: 'Granted', key: 'granted' },
+          { label: 'Conversion', render: (r) => <span className="adm-pct"><i><u style={{ width: `${Math.min(100, r.conversionPct)}%` }} /></i>{r.conversionPct}%</span> },
+        ]}
+        rows={PL.map((p) => ({ id: p, placement: p, ...(d.allTime.byPlacement[p] || { offers: 0, completed: 0, granted: 0, conversionPct: 0 }) }))}
+      />
     </div>
   );
 }
@@ -118,17 +121,17 @@ function AnalyticsAdmin() {
     <div>
       <div className="stat-grid"><Tile l="Players" v={d.users} /><Tile l="All-time ad opportunities" v={d.allTime.adOpportunities} /><Tile l="All-time granted rewards" v={d.allTime.grantedRewards} /><Tile l="Completion rate" v={`${d.allTime.completionRatePct}%`} /><Tile l="Game sessions" v={d.allTime.gameSessions} /><Tile l="Sessions / player" v={d.allTime.sessionsPerUser} /><Tile l="Average session" v={`${d.allTime.avgSessionSeconds}s`} /></div>
       <h3 className="section-title">A/B test on level reward</h3>
-      <div className="card list table">
-        <div className="list-row head"><span>Variant</span><span>Players</span><span>Sessions</span><span>Completed</span><span>Coins</span></div>
-        {d.allTime.variants.map((v) => <div key={v.variant} className="list-row"><b>{v.variant}</b><span>{v.players}</span><span>{v.sessions}</span><span>{v.completed}</span><span>{v.coins}</span></div>)}
-        {!d.allTime.variants.length && <p className="muted pad">Off. Turn on abTest.enabled in Economy.</p>}
-      </div>
+      <DataTable
+        cols={[{ label: 'Variant', render: (v) => <b>{v.variant}</b> }, { label: 'Players', key: 'players' }, { label: 'Sessions', key: 'sessions' }, { label: 'Completed', key: 'completed' }, { label: 'Coins', key: 'coins' }]}
+        rows={d.allTime.variants.map((v) => ({ id: v.variant, ...v }))}
+        empty="No A/B data yet."
+      />
       <h3 className="section-title">Ad providers</h3>
-      <div className="card list table">
-        <div className="list-row head"><span>Provider</span><span>Ads requested</span><span>Rewards granted</span></div>
-        {d.allTime.providers.map((p) => <div key={p.provider} className="list-row"><b>{p.provider}</b><span>{p.requested}</span><span>{p.granted}</span></div>)}
-        {!d.allTime.providers.length && <p className="muted pad">No ads yet.</p>}
-      </div>
+      <DataTable
+        cols={[{ label: 'Provider', render: (p) => <b>{p.provider}</b> }, { label: 'Ads requested', key: 'requested' }, { label: 'Rewards granted', key: 'granted' }]}
+        rows={d.allTime.providers.map((p) => ({ id: p.provider, ...p }))}
+        empty="No ad traffic yet."
+      />
       <h3 className="section-title">Tracked events</h3>
       <div className="card pad">{d.events.map((e) => <div key={e.name} className="bar-row"><span>{e.name}</span><div className="bar"><div style={{ width: `${(e.count / max) * 100}%` }} /></div><b>{e.count}</b></div>)}</div>
     </div>

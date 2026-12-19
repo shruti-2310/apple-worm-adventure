@@ -2,17 +2,23 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, get, post, put } from '../services/api';
 import { useToast } from '../context/ToastContext';
-import { AppleArt, SpikeArt, PitArt, GateArt, KeyArt, LadybugArt, PortalArt, LeafArt, MushroomArt, BoxArt, MechTile } from '../components/Tiles';
+import { AppleArt, ClockAppleArt, RotSpikeArt, BrickArt, BlockArt, CrateArt, SpikeArt, PitArt, GateArt, KeyArt, LadybugArt, PortalArt, LeafArt, MushroomArt, BoxArt, MechTile } from '../components/Tiles';
 
 const PALETTE = [
   ['.', 'Air'], ['#', 'Platform'], ['I', 'Ice'], ['J', 'Jelly'], ['C', 'Leaf'], ['S', 'Spring'], ['^', 'Thorns'], ['o', 'Pit'],
   ['@', 'Worm'], ['P', 'Portal'], ['a', 'Apple'], ['G', 'Golden'], ['B', 'Mega'], ['M', 'Mystery'], ['K', 'Key'], ['L', 'Gate'], ['R', 'Ladybug'],
   ['T', 'Teleport'], ['X', 'Switch'], ['D', 'Red door'], ['Q', 'Plate'], ['E', 'Blue door'], ['>', 'One-way →'], ['<', 'One-way ←'], ['O', 'Block'],
+  ['Y', 'Time apple'], ['V', 'Rot. spike'], ['H', 'Brick'], ['~saw', 'Moving saw'], ['~crate', 'Moving block'],
 ];
 
 function Cell({ t }) {
   if ('#IJ'.includes(t)) return <span className={`ed-solid ${t === 'I' ? 'ice' : t === 'J' ? 'jelly' : ''}`} />;
   if ('aGBM'.includes(t)) return <AppleArt type={t} />;
+  if (t === 'Y') return <ClockAppleArt />;
+  if (t === 'V') return <RotSpikeArt on />;
+  if (t === 'H') return <BrickArt />;
+  if (t === '~saw') return <BlockArt />;
+  if (t === '~crate') return <CrateArt />;
   if (t === '@') return <span className="ed-worm">🐛</span>;
   const art = { '^': <SpikeArt />, o: <PitArt />, L: <GateArt />, P: <PortalArt active />, C: <LeafArt />, S: <MushroomArt />, K: <KeyArt />, R: <LadybugArt />, O: <BoxArt /> }[t];
   return art || <MechTile t={t} />;
@@ -29,6 +35,9 @@ export default function LevelEditor() {
   const [type, setType] = useState('classic');
   const [target, setTarget] = useState(2);
   const [moveLimit, setMoveLimit] = useState(30);
+  const [movers, setMovers] = useState([]); // [{ from:[r,c], to:[r,c], block }]
+  const [pending, setPending] = useState(null); // first click of a moving obstacle
+  const [timeLimit, setTimeLimit] = useState('');
   const [list, setList] = useState([]);
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => get('/admin/custom-levels').then((d) => setList(d.levels)).catch(() => {}), []);
@@ -36,7 +45,16 @@ export default function LevelEditor() {
   const rows = map.length;
   const cols = map[0].length;
 
-  const paint = (r, c) => setMap((m) => m.map((row, i) => {
+  const paint = (r, c) => {
+    if (brush.startsWith('~')) {
+      // moving saw / block: click its start cell, then its end cell (same row or column)
+      if (!pending) return setPending({ from: [r, c], block: brush === '~crate' });
+      setMovers((ms) => [...ms, { from: pending.from, to: [r, c], block: pending.block }].slice(-3));
+      return setPending(null);
+    }
+    paintTile(r, c);
+  };
+  const paintTile = (r, c) => setMap((m) => m.map((row, i) => {
     // only one worm and one portal
     let next = brush === '@' || brush === 'P' ? row.replaceAll(brush, '.') : row;
     if (i === r) next = next.slice(0, c) + brush + next.slice(c + 1);
@@ -52,7 +70,7 @@ export default function LevelEditor() {
     } catch (e) { toast({ kind: 'error', title: e.message }); } finally { setBusy(false); }
   };
   const save = (published) => act(
-    () => post('/admin/custom-levels', { name, map, objective: { type, target: Number(target) }, moveLimit: Number(moveLimit), published }),
+    () => post('/admin/custom-levels', { name, map, objective: { type, target: Number(target) }, moveLimit: Number(moveLimit), timeLimit: timeLimit ? Number(timeLimit) : null, movers, published }),
     (r) => `Saved. Solvable in ${r.level.par} moves`
   );
 
@@ -67,19 +85,22 @@ export default function LevelEditor() {
             {['classic', 'collection', 'length', 'rescue', 'key_gate', 'limited_moves', 'perfect_route'].map((o) => <option key={o}>{o}</option>)}
           </select></label>
           {['collection', 'length', 'rescue'].includes(type) && <label>Target<input type="number" min={1} max={20} value={target} onChange={(e) => setTarget(e.target.value)} /></label>}
+          <label>Time limit (s, optional)<input type="number" min={10} max={300} value={timeLimit} onChange={(e) => setTimeLimit(e.target.value)} placeholder="none" /></label>
           {type === 'limited_moves' && <label>Move limit<input type="number" min={1} max={200} value={moveLimit} onChange={(e) => setMoveLimit(e.target.value)} /></label>}
         </div>
         <div className="ed-palette">
           {PALETTE.map(([t, l]) => <button key={t} type="button" className={brush === t ? 'on' : ''} onClick={() => setBrush(t)}><span className="ed-ic"><Cell t={t} /></span>{l}</button>)}
         </div>
         <div className="ed-grid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 44px))` }}>
-          {map.flatMap((row, r) => [...row].map((t, c) => <button key={`${r}-${c}`} type="button" aria-label={`row ${r + 1} column ${c + 1}`} onClick={() => paint(r, c)}><Cell t={t} /></button>))}
+          {map.flatMap((row, r) => [...row].map((t, c) => <button key={`${r}-${c}`} type="button" aria-label={`row ${r + 1} column ${c + 1}`} onClick={() => paint(r, c)}><Cell t={t} />{movers.map((m, i) => (m.from[0] === r && m.from[1] === c ? <b key={i} className="ed-mark">{m.block ? '🟫' : '⚙️'}</b> : m.to[0] === r && m.to[1] === c ? <b key={i} className="ed-mark end">⛔</b> : null))}{pending && pending.from[0] === r && pending.from[1] === c && <b className="ed-mark">▶</b>}</button>))}
         </div>
+        {pending && <p className="muted small">Now click the END cell of the moving {pending.block ? 'block' : 'saw'} (same row or column).</p>}
+        {!!movers.length && <p className="muted small">Moving obstacles: {movers.map((m, i) => <span key={i} className="ed-mv">{m.block ? '🟫' : '⚙️'} ({m.from[0] + 1},{m.from[1] + 1}) → ({m.to[0] + 1},{m.to[1] + 1}) <button type="button" className="btn btn-link" onClick={() => setMovers(movers.filter((_, k) => k !== i))}>remove</button> </span>)}</p>}
         <p className="muted small">The worm is 3 long and faces right: leave two empty cells to its left.</p>
         <div className="row-buttons">
           <button className="btn btn-primary" disabled={busy} onClick={() => save(true)}>Check &amp; publish</button>
           <button className="btn btn-secondary" disabled={busy} onClick={() => save(false)}>Save draft</button>
-          <button className="btn btn-secondary" onClick={() => setMap(blank(rows, cols))}>Clear</button>
+          <button className="btn btn-secondary" onClick={() => { setMap(blank(rows, cols)); setMovers([]); setPending(null); }}>Clear</button>
         </div>
       </div>
       <h3 className="section-title">Saved levels</h3>

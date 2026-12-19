@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createState, step, applyUndo, replay, UNDO_TOKEN } from './core/engine';
+import { createState, step, applyUndo, replay, UNDO_TOKEN, TIME_BONUS_SECONDS } from './core/engine';
 import { getLevel } from './core/levels';
 import * as games from '../services/gameService';
 import { watchAdForReward } from '../services/rewardService';
@@ -23,6 +23,9 @@ export function useGame(levelId, { onEvent, daily = false, custom = null, level:
   const [endReported, setEndReported] = useState(false);
   const [pulse, setPulse] = useState(null);
   const pulseTimer = useRef(null);
+  // Timed levels: the clock starts on the first move. Server enforces a generous upper bound (see README).
+  const clock = useRef({ start: null, budget: level?.timeLimit || 0, apples0: 0 });
+  const [timeLeft, setTimeLeft] = useState(level?.timeLimit ?? null);
   const flashState = (name, ms) => {
     clearTimeout(pulseTimer.current);
     setPulse(name);
@@ -52,6 +55,8 @@ export function useGame(levelId, { onEvent, daily = false, custom = null, level:
       setResult(null);
       setHint(null);
       setEndReported(false);
+      clock.current = { start: null, budget: level?.timeLimit || 0, apples0: 0 };
+      setTimeLeft(level?.timeLimit ?? null);
       setSession(next);
       commit(createState(level));
       setPhase('READY');
@@ -103,8 +108,9 @@ export function useGame(levelId, { onEvent, daily = false, custom = null, level:
       commit(res.state);
       setHint((h) => (h && res.ok && h[0] === dir ? (h.length > 1 ? h.slice(1) : null) : res.ok ? null : h));
       if (phase === 'READY') setPhase('PLAYING');
+      if (level.timeLimit && !clock.current.start) clock.current.start = Date.now();
       emit(res.event, { before: s, after: res.state });
-      if (res.ok) flashState(['apple', 'golden', 'mega', 'mystery'].includes(res.event) ? GAME_STATE.APPLE_COLLECTED : GAME_STATE.MOVING, 160);
+      if (res.ok) flashState(['apple', 'golden', 'mega', 'mystery', 'time'].includes(res.event) ? GAME_STATE.APPLE_COLLECTED : GAME_STATE.MOVING, 160);
       if (res.state.status === 'completed' && session.offline) {
         setPhase('COMPLETED');
         emit('completed', { result: { stars: calcStars(level, res.state) } });
@@ -118,6 +124,27 @@ export function useGame(levelId, { onEvent, daily = false, custom = null, level:
     },
     [level, session, phase, paused, submitCompletion] // eslint-disable-line react-hooks/exhaustive-deps
   );
+
+  // Countdown for timed levels. When it hits zero the run fails with reason 'time' (the server re-checks).
+  useEffect(() => {
+    if (!level?.timeLimit || phase !== 'PLAYING' || paused) return undefined;
+    const tick = () => {
+      const c = clock.current;
+      const s = gsRef.current;
+      if (!c.start || !s || s.status !== 'playing') return;
+      const rem = c.budget + ((s.timeApples || 0) - c.apples0) * TIME_BONUS_SECONDS - (Date.now() - c.start) / 1000;
+      setTimeLeft(Math.max(0, rem));
+      if (rem > 0) return;
+      commit({ ...s, status: 'failed', reason: 'time', lastEvent: 'fail' });
+      setPhase('FAILED');
+      setEndReported(false);
+      emit('fail', { after: s });
+      if (session?.offline) return;
+      games.reportFail(session.sessionId, log.current, true).then((d) => patchSession(d.session)).catch(() => {}).finally(() => setEndReported(true));
+    };
+    const id = setInterval(tick, 200);
+    return () => clearInterval(id);
+  }, [level, phase, paused, session]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const allowance = session ? session.undoAllowance - undos : 0;
 
@@ -162,6 +189,11 @@ export function useGame(levelId, { onEvent, daily = false, custom = null, level:
       hist.current = rp.history;
       setUndos(rp.undos);
       commit(rp.state);
+      if (level.timeLimit) {
+        // a revive gives back half the clock (the server grants the same extra time)
+        clock.current = { start: Date.now(), budget: Math.ceil(level.timeLimit / 2), apples0: rp.state.timeApples || 0 };
+        setTimeLeft(clock.current.budget);
+      }
       patchSession(r.session);
       setHint(null);
       setPhase('PLAYING');
@@ -207,7 +239,7 @@ export function useGame(levelId, { onEvent, daily = false, custom = null, level:
 
   return {
     level, phase, state: deriveState(phase, paused, pulse), purchaseBooster, gs, session, error, result, hint, undos, allowance, paused, setPaused, endReported,
-    move, undo, purchaseUndo, getHint, revive, extraMoves, watchFor, restart: init, retrySubmit: () => submitCompletion(session.sessionId),
+    timeLeft, move, undo, purchaseUndo, getHint, revive, extraMoves, watchFor, restart: init, retrySubmit: () => submitCompletion(session.sessionId),
     patchResult: (p) => setResult((r) => (r ? { ...r, ...p } : r)),
     moveCount: log.current.length,
   };

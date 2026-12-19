@@ -14,9 +14,23 @@ export const POINTS = {
   perfect: 250,
   noRevive: 50,
   perSpareMove: 5,
+  time: 15,
 };
 
-const ITEM_CHARS = new Set(['a', 'G', 'B', 'M', 'K', 'R']);
+// Timed levels (level.timeLimit, seconds): each Time apple adds this many seconds.
+export const TIME_BONUS_SECONDS = 5;
+// A breakable brick only gives way to a worm at least this long.
+export const BRICK_MIN_LENGTH = 4;
+
+/** Seconds a timed level allows for the state `s` (null on levels without a clock). */
+export function timeAllowance(level, s) {
+  return level.timeLimit ? level.timeLimit + (s?.timeApples || 0) * TIME_BONUS_SECONDS : null;
+}
+
+/** Rotating spikes are deadly on every second move (the move number AFTER the step). */
+export const spikeActive = (moves) => moves % 2 === 0;
+
+const ITEM_CHARS = new Set(['a', 'G', 'B', 'M', 'K', 'R', 'Y']);
 const APPLE_CHARS = new Set(['a', 'G', 'B', 'M']);
 const parsedCache = new WeakMap();
 
@@ -34,6 +48,8 @@ export function parseLevel(level) {
   const leafIndex = {};
   const boxes = []; // pushable blocks (start positions)
   const teleports = []; // the two linked teleporter cells
+  const bricks = []; // breakable bricks
+  const brickIndex = {};
   for (let r = 0; r < rows; r++) {
     const row = [];
     for (let c = 0; c < cols; c++) {
@@ -50,6 +66,7 @@ export function parseLevel(level) {
       } else {
         if (ch === 'P') portal = [r, c];
         if (ch === 'T') teleports.push([r, c]);
+        if (ch === 'H') { brickIndex[r + ',' + c] = bricks.length; bricks.push([r, c]); }
         if (ch === 'C') { leafIndex[r + ',' + c] = leaves.length; leaves.push([r, c]); }
         row.push(ch);
       }
@@ -77,6 +94,8 @@ export function parseLevel(level) {
     leafIndex,
     boxes,
     teleports,
+    bricks,
+    brickIndex,
   };
   parsedCache.set(level, parsed);
   return parsed;
@@ -106,6 +125,8 @@ export function createState(level, extraMoves = 0) {
     slid: 0, // cells slid on ice during the last move
     bounced: 0, // cells the head sprang up off jelly during the last move
     crumbled: 0, // bit i set => leaf platform i has crumbled away
+    broken: 0, // bit i set => breakable brick i has been smashed
+    timeApples: 0, // Time apples eaten (each adds seconds on timed levels)
   };
 }
 
@@ -188,6 +209,7 @@ function solidAt(p, s, r, c) {
   if (r >= p.rows) return false; // below the board is lava / void
   const t = p.grid[r][c];
   if (t === 'C') return !(s.crumbled & (1 << p.leafIndex[r + ',' + c]));
+  if (t === 'H') return !(s.broken & (1 << p.brickIndex[r + ',' + c]));
   return t === '#' || t === 'I' || t === 'J' || closedDoor(p, s, t);
 }
 
@@ -255,6 +277,7 @@ function applyGravity(level, p, n) {
       const t = p.grid[w[0]][w[1]];
       if (t === '^') return { worm, boxes, fell, dead: 'spike' };
       if (t === 'o') return { worm, boxes, fell, dead: 'pit' };
+      if (t === 'V' && spikeActive(n.moves)) return { worm, boxes, fell, dead: 'spike' };
     }
     for (let i = 0; i < p.movers.length; i++) {
       const m = p.movers[i].path[n.movers[i][0]];
@@ -292,6 +315,11 @@ export function step(level, s, d, opts = {}) {
   if ((tile === '>' && d !== 'R') || (tile === '<' && d !== 'L')) return blocked('oneway');
   if ((tile === 'D' || tile === 'E') && closedDoor(p, s, tile)) return blocked('gate');
   if (tile === 'C' && !(s.crumbled & (1 << p.leafIndex[r + ',' + c]))) return blocked('wall');
+  let broken = s.broken;
+  if (tile === 'H' && !(broken & (1 << p.brickIndex[r + ',' + c]))) {
+    if (s.worm.length < BRICK_MIN_LENGTH) return blocked('brick');
+    broken |= 1 << p.brickIndex[r + ',' + c]; // a long enough worm smashes through
+  }
   if (tile === 'L' && !s.hasKey) return blocked('gate');
   if (tile === 'P' && !objectiveMet(level, s)) return blocked('portal_closed');
   for (let i = 0; i < p.movers.length; i++) {
@@ -326,6 +354,7 @@ export function step(level, s, d, opts = {}) {
   }
   if (tile === '^') return failState(s, r, c, 'spike');
   if (tile === 'o') return failState(s, r, c, 'pit');
+  if (tile === 'V' && spikeActive(s.moves + (opts.free ? 0 : 1))) return failState(s, r, c, 'spike');
 
   let mask = s.mask;
   let score = s.score;
@@ -333,6 +362,7 @@ export function step(level, s, d, opts = {}) {
   let applesEaten = s.applesEaten;
   let golden = s.golden;
   let rescued = s.rescued;
+  let timeApples = s.timeApples;
   let hasKey = s.hasKey;
   let extra = s.extra;
   let event = 'move';
@@ -351,6 +381,7 @@ export function step(level, s, d, opts = {}) {
       else if (level.moveLimit) { extra += 3; score += 10; }
       else { score += 30; }
     }
+    else if (type === 'Y') { timeApples++; score += POINTS.time; eatGrow = 1; event = 'time'; }
     else if (type === 'K') { hasKey = true; event = 'key'; }
     else if (type === 'R') { rescued++; score += POINTS.rescue; event = 'rescue'; }
   }
@@ -363,7 +394,7 @@ export function step(level, s, d, opts = {}) {
   grow += eatGrow;
 
   let n = {
-    ...s, worm, mask, grow, score, applesEaten, golden, rescued, hasKey, extra, boxes,
+    ...s, worm, mask, grow, score, applesEaten, golden, rescued, hasKey, extra, boxes, broken, timeApples,
     switched: tile === 'X' ? !s.switched : s.switched,
     moves: s.moves + (opts.free ? 0 : 1), lastEvent: event,
   };

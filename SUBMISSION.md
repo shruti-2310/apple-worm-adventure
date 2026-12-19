@@ -10,7 +10,7 @@
 | Frontend | https://apple-worm-adventure-eight.vercel.app |
 | Backend | https://apple-worm-adventure-api-57ij.onrender.com |
 | Demo Video | _URL_ |
-| Number of Levels | 110 (+ daily challenge and editor levels) |
+| Number of Levels | 120 (+ daily challenge and editor levels) |
 | Tech Stack | MERN |
 | Authentication | Implemented |
 | Database | MongoDB |
@@ -26,7 +26,7 @@
 | Leaderboard | Implemented |
 | Achievements | Implemented (12) |
 | Admin Economy | Implemented |
-| Bonus Features | Daily challenge, daily streak, procedural levels, admin dashboard, weekly / monthly / friends boards, PWA with offline practice, cloud save, skins, coin shop, remote economy config, teleporters, switches, pressure plates, one-way gates, pushable blocks, level editor, seasonal events, A/B testing, two mock ad providers |
+| Bonus Features | Daily challenge, daily streak, procedural levels, admin dashboard, weekly / monthly / friends boards, PWA with offline practice, cloud save, skins, coin shop, remote economy config, teleporters, switches, pressure plates, one-way gates, pushable blocks, level editor, seasonal events, A/B testing, two mock ad providers, Time apple and timed levels, rotating spikes, breakable bricks, rate-limited interstitial slot, email templates, editor with moving saws/blocks and time limits |
 | Known Limitations | See README section 19 |
 
 ## Demo video checklist

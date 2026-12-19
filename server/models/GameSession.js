@@ -24,6 +24,7 @@ const schema = new mongoose.Schema(
     undoAllowance: { type: Number, default: 0 }, // free + purchased + booster
     undosUsed: { type: Number, default: 0 },
     extraMoves: { type: Number, default: 0 },
+    timeExtra: { type: Number, default: 0 }, // seconds a revive added to the clock of a timed level
     adCounters: { type: Object, default: {} }, // per-placement GRANTED counts for per-level caps
     // result (all computed server-side)
     movesCount: { type: Number, default: 0 },

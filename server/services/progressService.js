@@ -27,6 +27,7 @@ const sessionPublic = (s) => ({
   undoAllowance: s.undoAllowance,
   undosUsed: s.undosUsed,
   extraMoves: s.extraMoves,
+  timeExtra: s.timeExtra,
   finalScore: s.finalScore,
   scoreMultiplier: s.scoreMultiplier,
   coinsEarned: s.coinsEarned,
