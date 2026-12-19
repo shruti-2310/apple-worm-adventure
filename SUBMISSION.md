@@ -6,9 +6,9 @@
 | Intern ID | _fill in_ |
 | Project Name | Apple Worm Adventure |
 | Configured Game Name | APPLE WORM ADVENTURE |
-| GitHub | _URL after push_ |
-| Frontend | _URL after deployment_ |
-| Backend | _URL after deployment_ |
+| GitHub | https://github.com/shruti-2310/apple-worm-adventure |
+| Frontend | https://apple-worm-adventure-eight.vercel.app |
+| Backend | https://apple-worm-adventure-api-57ij.onrender.com |
 | Demo Video | _URL_ |
 | Number of Levels | 110 (+ daily challenge and editor levels) |
 | Tech Stack | MERN |
