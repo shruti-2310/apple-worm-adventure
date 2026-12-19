@@ -85,10 +85,13 @@ export default function Wardrobe() {
   };
   if (!data) return <Spinner />;
   const cur = user?.cosmetics || {};
-  const tabs = [['skin', 'Skins'], ['hat', 'Hats'], ['accessory', 'Accessories'], ['background', 'Backgrounds']];
+  const tabs = [['skin', 'Skins', '👕'], ['hat', 'Hats', '🎩'], ['accessory', 'Accessories', '🕶️'], ['background', 'Backgrounds', '🌄']];
   const items = tab === 'accessory' ? data.accessories || [] : tab === 'skin' ? data.skins : tab === 'hat' ? data.hats : data.backgrounds.map((it) => ({ ...it, world: BG_WORLD[it.id] ?? null }));
   return (
-    <div className="ward">
+    <div className="ward ward2">
+      <div className="ward-menu" role="tablist" aria-label="Wardrobe categories">
+        {tabs.map(([k, l, ic]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => { audio.play('click'); setTab(k); }}><span className="ic" aria-hidden="true">{ic}</span>{l}</button>)}
+      </div>
       <div className="card ward-view">
         <WormMascot skin={cur.skin} hat={cur.hat} accessory={cur.accessory} />
         <h2>{data.skins.find((s) => s.equipped)?.name || 'Your worm'}</h2>
@@ -96,7 +99,6 @@ export default function Wardrobe() {
         <p className="muted small center">{data.stars} stars collected. Unlock items by playing, with coins, or with an optional rewarded ad.</p>
       </div>
       <div className="ward-right">
-        <div className="seg-tabs" role="tablist">{tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
         {tab === 'background' && <p className="lead">Backgrounds change the menu screens. Each level always shows its own world theme.</p>}
         <div className="cos-grid">
           {items.map((it) => <ItemCard key={it.id} kind={tab} it={it} busy={busy} onEquip={equip} onAd={unlockWithAd} onBuy={buy} price={data.price} coins={user.coins} stars={data.stars} skin={cur.skin} />)}

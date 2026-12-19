@@ -124,6 +124,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok((await call('GET', '/leaderboard', null, T)).body.leaderboard[0].player === 'Tester', 'leaderboard ranks players');
   ok((await call('GET', '/achievements', null, T)).body.achievements.filter((a) => a.unlocked).length >= 1, 'achievements unlocked');
   ok((await call('GET', '/admin/analytics', null, T)).status === 403, 'players cannot open the admin API');
+  for (const p of ['dashboard', 'players', 'sessions', 'wallet', 'ads', 'achievements']) {
+    ok((await call('GET', '/admin/' + p, null, T)).status === 403, 'players cannot open /admin/' + p);
+    ok((await call('GET', '/admin/' + p, null, A)).status === 200, 'admin can open /admin/' + p);
+  }
+  const dash = await call('GET', '/admin/dashboard?days=30', null, A);
+  ok(dash.body.totalPlayers >= 1 && dash.body.growth.length === 30 && typeof dash.body.estimatedAdRevenueUsd === 'number', 'dashboard returns players, 30-day growth and estimated revenue');
+  const pl = await call('GET', '/admin/players?q=' + encodeURIComponent('.*'), null, A);
+  ok(pl.status === 200 && Array.isArray(pl.body.players), 'player search escapes regex characters');
   const an = await call('GET', '/admin/analytics', null, A);
   ok(an.status === 200 && an.body.allTime.grantedRewards >= 3, `admin analytics: ${an.body.allTime.grantedRewards} rewards granted, completion ${an.body.allTime.completionRatePct}%`);
   ok((await call('PUT', '/admin/economy', { levelCompletionCoins: 99999999 }, A)).status === 400, 'admin economy edits are bounds-checked');

@@ -128,4 +128,76 @@ router.delete('/custom-levels/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------- dashboard and management lists (read-only) ----------
+const UserAchievement = require('../models/UserAchievement');
+const DAY = 24 * 3600 * 1000;
+const dayKey = (d) => new Date(d).toISOString().slice(0, 10);
+
+router.get('/dashboard', async (req, res) => {
+  const days = Math.min(90, Math.max(7, Number(req.query.days) || 30));
+  const since = new Date(Date.now() - days * DAY);
+  const cfg = await getConfig();
+  const budget = budgetModel(cfg);
+  const [total, joinedBefore, joined, activeIds, top, sessionAgg, granted, recentUsers, recentWallet, recentSessions, sources] = await Promise.all([
+    User.countDocuments(),
+    User.countDocuments({ createdAt: { $lt: since } }),
+    User.aggregate([{ $match: { createdAt: { $gte: since } } }, { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, n: { $sum: 1 } } }]),
+    GameSession.distinct('userId', { createdAt: { $gte: since } }),
+    User.find({ role: 'player' }).sort({ totalScore: -1 }).limit(3).select('name totalScore totalStars').lean(),
+    GameSession.aggregate([{ $match: { createdAt: { $gte: since }, endTime: { $ne: null } } }, { $group: { _id: null, avgMs: { $avg: { $subtract: ['$endTime', '$startTime'] } } } }]),
+    AdOpportunity.countDocuments({ status: 'GRANTED' }),
+    User.find().sort({ createdAt: -1 }).limit(4).select('name createdAt').lean(),
+    WalletTransaction.find().sort({ createdAt: -1 }).limit(4).populate('userId', 'name').lean(),
+    GameSession.find({ status: 'completed' }).sort({ endTime: -1 }).limit(4).populate('userId', 'name').lean(),
+    WalletTransaction.aggregate([{ $match: { createdAt: { $gte: since } } }, { $group: { _id: '$type', amount: { $sum: '$amount' } } }]),
+  ]);
+  const per = Object.fromEntries(joined.map((j) => [j._id, j.n]));
+  let running = joinedBefore;
+  const growth = Array.from({ length: days }, (_, i) => { const k = dayKey(Date.now() - (days - 1 - i) * DAY); running += per[k] || 0; return { day: k, players: running }; });
+  const activity = [
+    ...recentUsers.map((u) => ({ at: u.createdAt, icon: 'user', title: 'New player registered', text: u.name + ' joined the game' })),
+    ...recentWallet.map((w) => ({ at: w.createdAt, icon: 'coin', title: w.amount >= 0 && !/DEBIT|BOOSTER/.test(w.type) ? 'Coins credited' : 'Coins spent', text: (w.userId?.name || 'Player') + ': ' + (w.description || w.source) + ' (' + w.amount + ')' })),
+    ...recentSessions.map((x) => ({ at: x.endTime, icon: 'trophy', title: 'Level completed', text: (x.userId?.name || 'Player') + ' finished level ' + x.levelId })),
+  ].filter((a) => a.at).sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 6);
+  const rewardsIn = sources.filter((x) => ['LEVEL_REWARD', 'BONUS', 'CREDIT'].includes(x._id)).reduce((n, x) => n + x.amount, 0);
+  const adIn = sources.filter((x) => x._id === 'AD_REWARD').reduce((n, x) => n + x.amount, 0);
+  const spent = sources.filter((x) => ['DEBIT', 'BOOSTER_PURCHASE'].includes(x._id)).reduce((n, x) => n + x.amount, 0);
+  res.json({
+    days, totalPlayers: total, newPlayers: joined.reduce((n, j) => n + j.n, 0), activePlayers: activeIds.length,
+    avgSessionMinutes: Math.round(((sessionAgg[0]?.avgMs || 0) / 60000) * 10) / 10,
+    estimatedAdRevenueUsd: Math.round(granted * budget.revenuePerAdUsd * 100) / 100, grantedAds: granted,
+    growth, topPlayers: top.map((p) => ({ name: p.name, score: p.totalScore, stars: p.totalStars })), activity,
+    coinFlow: { rewards: rewardsIn, ads: adIn, spent },
+  });
+});
+
+const escapeRx = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, (c) => '\\' + c);
+router.get('/players', async (req, res) => {
+  const q = String(req.query.q || '').trim();
+  const rx = new RegExp(escapeRx(q), 'i');
+  const filter = q ? { $or: [{ name: rx }, { email: rx }] } : {};
+  const rows = await User.find(filter).sort({ createdAt: -1 }).limit(100).select('name email role coins totalStars totalScore currentLevel completedLevels createdAt').lean();
+  res.json({ total: await User.countDocuments(), players: rows.map((u) => ({ id: u._id, name: u.name, email: u.email, role: u.role, coins: u.coins, stars: u.totalStars, score: u.totalScore, level: u.currentLevel, completed: u.completedLevels, joined: u.createdAt })) });
+});
+
+router.get('/sessions', async (req, res) => {
+  const rows = await GameSession.find().sort({ createdAt: -1 }).limit(100).populate('userId', 'name').select('userId levelId status movesCount finalScore stars coinsEarned startTime endTime daily custom').lean();
+  res.json({ sessions: rows.map((x) => ({ id: x._id, player: x.userId?.name, levelId: x.daily ? 'daily' : x.custom ? 'custom' : x.levelId, status: x.status, moves: x.movesCount, score: x.finalScore, stars: x.stars, coins: x.coinsEarned, started: x.startTime, seconds: x.endTime ? Math.round((new Date(x.endTime) - new Date(x.startTime)) / 1000) : null })) });
+});
+
+router.get('/wallet', async (req, res) => {
+  const rows = await WalletTransaction.find().sort({ createdAt: -1 }).limit(100).populate('userId', 'name').lean();
+  res.json({ transactions: rows.map((w) => ({ id: w._id, player: w.userId?.name, type: w.type, amount: w.amount, balanceAfter: w.balanceAfter, source: w.source, description: w.description, at: w.createdAt })) });
+});
+
+router.get('/ads', async (req, res) => {
+  const rows = await AdOpportunity.find().sort({ createdAt: -1 }).limit(100).populate('userId', 'name').lean();
+  res.json({ ads: rows.map((a) => ({ id: a._id, player: a.userId?.name, placement: a.placement, status: a.status, provider: a.adProvider, rejectReason: a.rejectReason, at: a.createdAt })) });
+});
+
+router.get('/achievements', async (req, res) => {
+  const [rows, users] = await Promise.all([UserAchievement.aggregate([{ $group: { _id: '$key', unlocked: { $sum: 1 } } }]), User.countDocuments()]);
+  res.json({ players: users, achievements: rows.map((r) => ({ key: r._id, unlocked: r.unlocked })) });
+});
+
 module.exports = router;

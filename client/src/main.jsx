@@ -7,6 +7,7 @@ import { ToastProvider } from './context/ToastContext';
 import { EconomyProvider } from './context/EconomyContext';
 import './index.css';
 import './theme.css';
+import './styleV2.css';
 
 // Offline app shell (production builds only, so it never gets in the way of development).
 if (import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

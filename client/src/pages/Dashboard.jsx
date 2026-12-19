@@ -5,7 +5,7 @@ import { useToast } from '../context/ToastContext';
 import { useTitle } from '../hooks/useTitle';
 import { TOTAL_LEVELS } from '../game/core/levels';
 import WormMascot from '../components/WormMascot';
-import { Portal } from '../components/Art';
+import { GAME_NAME } from '../config/gameConfig';
 import { WORLD_NAMES, worldOfLevel } from '../economy/cosmetics';
 import { getLeaderboard, getAchievements, getChallenge, getEvent } from '../services/gameService';
 import { getDaily, claimDaily } from '../services/rewardService';
@@ -42,43 +42,46 @@ export default function Dashboard() {
   };
   const lvl = Math.min(user.currentLevel, TOTAL_LEVELS);
   const xp = user.totalScore % XP_PER_LEVEL;
+  const playerLevel = Math.floor(user.totalScore / XP_PER_LEVEL) + 1;
   return (
-    <div className="home">
-      <div className="panel home-side">
-        <div className="home-face"><WormMascot skin={user.cosmetics?.skin} hat={user.cosmetics?.hat} accessory={user.cosmetics?.accessory} /></div>
-        <h2>{user.name}</h2>
-        <small>Player level {Math.floor(user.totalScore / XP_PER_LEVEL) + 1}</small>
-        <div className="bar" role="progressbar" aria-valuenow={xp} aria-valuemax={XP_PER_LEVEL}><div style={{ width: `${(xp / XP_PER_LEVEL) * 100}%` }} /></div>
-        <small>{xp} / {XP_PER_LEVEL} XP</small>
-        <Link className="btn btn-dark" to="/wardrobe">👒 Wardrobe</Link>
+    <div className="home2">
+      <div className="h2-hero">
+        <div className="h2-sign"><b>{GAME_NAME}</b><small>Play · Collect · Explore</small></div>
+        <div className="h2-worm">
+          <WormMascot skin={user.cosmetics?.skin} hat={user.cosmetics?.hat} accessory={user.cosmetics?.accessory} />
+          <span className="h2-stump" aria-hidden="true" />
+        </div>
       </div>
-      <div className="home-main">
-        {event && <div className="panel row-tile event"><span className="ic" aria-hidden="true">🎉</span><div><b>{event.name}</b><small>+{event.bonusPercent}% coins on every level you complete</small></div></div>}
-        <div className="tiles3">
-          {[['⭐', user.totalStars, 'Stars'], ['🍎', user.applesCollected.toLocaleString(), 'Apples'], ['🏆', rank ? `#${rank}` : '—', 'Rank']].map(([ic, v, l]) => (
-            <div key={l} className="panel tile"><span className="ic" aria-hidden="true">{ic}</span><b>{v}</b><small>{l}</small></div>
-          ))}
+      <div className="h2-main">
+        <div className="card h2-welcome">
+          <div className="h2-who">
+            <div className="h2-ava" aria-hidden="true"><WormMascot skin={user.cosmetics?.skin} /></div>
+            <div>
+              <h2>Welcome back, {user.name}!</h2>
+              <span className="h2-rank">👑 {rank ? `Rank #${rank}` : 'Unranked'} · Player level {playerLevel}</span>
+            </div>
+          </div>
+          <div className="h2-stats">
+            {[['⭐', user.totalStars, 'Total stars'], ['🏆', user.totalScore.toLocaleString(), 'Total score'], ['🎖️', badges ?? '…', 'Badges']].map(([ic, v, l]) => (
+              <div key={l}><span className="ic" aria-hidden="true">{ic}</span><b>{v}</b><small>{l}</small></div>
+            ))}
+          </div>
+          <div className="bar" role="progressbar" aria-label="XP to next level" aria-valuenow={xp} aria-valuemax={XP_PER_LEVEL}><div style={{ width: `${(xp / XP_PER_LEVEL) * 100}%` }} /></div>
+          <div className="h2-cont">
+            <Link className="btn btn-yellow" to={`/game/${lvl}`}>Continue playing ▶</Link>
+            <small>World {worldOfLevel(lvl) + 1} · {WORLD_NAMES[worldOfLevel(lvl)]} · Level {lvl}</small>
+          </div>
+        </div>
+        {event && <div className="panel h2-event"><span aria-hidden="true">🎉</span><div><b>{event.name}</b><small>+{event.bonusPercent}% coins on every level you complete</small></div></div>}
+        <div className="h2-row">
+          <div className="card h2-tile"><span className="ic" aria-hidden="true">🔥</span><div><b>Daily streak</b><small>{daily ? `${daily.streak} day${daily.streak === 1 ? '' : 's'}` : '…'}</small></div></div>
+          <div className="card h2-tile"><span className="ic" aria-hidden="true">🎁</span><div><b>Daily reward</b><small>{daily ? (daily.claimedToday ? 'Claimed today' : `${daily.todayCoins} coins ready`) : '…'}</small></div>{daily && !daily.claimedToday && <button className="btn btn-yellow btn-sm" onClick={claim}>Claim</button>}</div>
+          <div className="card h2-tile"><span className="ic" aria-hidden="true">🍎</span><div><b>Daily apple challenge</b><small>{challenge ? (challenge.claimedToday ? 'Claimed today · play for fun' : `Win ${challenge.coins} coins in ${challenge.moveLimit} moves`) : '…'}</small></div><Link className="btn btn-yellow btn-sm" to="/challenge">Play</Link></div>
         </div>
         <div className="panel home-stats">
-          {[['Coins', user.coins], ['Total score', user.totalScore], ['Levels done', `${user.completedLevels}/${TOTAL_LEVELS}`], ['Rewarded ads', user.rewardedAdsWatched], ['Best streak', user.bestStreak], ['Achievements', badges ?? '…']].map(([l, v]) => (
+          {[['Coins', user.coins], ['Apples', user.applesCollected], ['Levels done', `${user.completedLevels}/${TOTAL_LEVELS}`], ['Rewarded ads', user.rewardedAdsWatched], ['Best streak', user.bestStreak]].map(([l, v]) => (
             <div key={l}><b>{v.toLocaleString()}</b><small>{l}</small></div>
           ))}
-        </div>
-        <div className="card continue">
-          <div>
-            <p className="muted">World {worldOfLevel(lvl) + 1} · {WORLD_NAMES[worldOfLevel(lvl)]}</p>
-            <h1>Level {lvl}</h1>
-            <Link className="btn btn-primary btn-xl" to={`/game/${lvl}`}>▶ Continue Playing</Link>
-          </div>
-          <Portal />
-        </div>
-        <div className="pair">
-          <div className="panel row-tile"><span className="ic" aria-hidden="true">🔥</span><div><b>Daily Streak</b><small>{daily ? `${daily.streak} day${daily.streak === 1 ? '' : 's'}` : '…'}</small></div></div>
-          <div className="panel row-tile"><span className="ic" aria-hidden="true">🎁</span><div><b>Daily Reward</b><small>{daily ? (daily.claimedToday ? 'Claimed today' : `${daily.todayCoins} coins ready`) : '…'}</small></div>{daily && !daily.claimedToday && <button className="btn btn-yellow btn-sm" onClick={claim}>Claim</button>}</div>
-        </div>
-        <div className="panel row-tile"><span className="ic" aria-hidden="true">🍎</span><div><b>Daily Apple Challenge</b><small>{challenge ? (challenge.claimedToday ? 'Reward claimed today · play again for fun' : `Win ${challenge.coins} coins within ${challenge.moveLimit} moves`) : '…'}</small></div><Link className="btn btn-yellow btn-sm" to="/challenge">Play</Link></div>
-        <div className="quad">
-          {[['/rewards', '🎁 Rewards'], ['/achievements', '🎖️ Badges'], ['/leaderboard', '🏆 Ranks'], ['/wallet', '👛 Wallet']].map(([to, l]) => <Link key={to} to={to} className="card quick">{l}</Link>)}
         </div>
       </div>
     </div>

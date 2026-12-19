@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { NavLink, Link, Routes, Route, useLocation } from 'react-router-dom';
+import { NavLink, Link, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import './admin.css';
 import { GAME_NAME } from '../config/gameConfig';
 import { useTitle } from '../hooks/useTitle';
@@ -8,10 +8,16 @@ import { get, put, post } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { useEconomy } from '../context/EconomyContext';
 import { Spinner } from '../components/bits';
-import LevelEditor from './LevelEditor';
+import { useAuth } from '../context/AuthContext';
+import { getMeta } from '../services/gameService';
+import { Dashboard, Players, Sessions, Wallet, Ads, AdminLeaderboard, AdminAchievements, Levels, Settings } from './AdminPages';
 
 const Tile = ({ l, v, sub }) => <div className="card stat"><span className="muted">{l}</span><b>{v}</b>{sub && <small className="muted">{sub}</small>}</div>;
-const NAV = [['/admin', 'Overview', '◧'], ['/admin/economy', 'Economy', '◎'], ['/admin/rewards', 'Rewards', '✦'], ['/admin/analytics', 'Analytics', '▥'], ['/admin/levels', 'Level editor', '▦']];
+const NAV = [
+  ['/admin', 'Dashboard', '🏠'], ['/admin/players', 'Players', '👥'], ['/admin/levels', 'Levels', '🗺️'], ['/admin/sessions', 'Game sessions', '🎮'],
+  ['/admin/wallet', 'Wallet & transactions', '👛'], ['/admin/rewards', 'Rewards', '🎁'], ['/admin/ads', 'Ads & verification', '📺'], ['/admin/leaderboard', 'Leaderboard', '🏆'],
+  ['/admin/achievements', 'Achievements', '🎖️'], ['/admin/economy', 'Economy', '⚙️'], ['/admin/analytics', 'Reports & analytics', '📊'], ['/admin/settings', 'Settings', '🔧'],
+];
 const PL = ['REVIVE', 'DOUBLE_SCORE', 'DOUBLE_COINS', 'EXTRA_MOVES', 'HINT', 'BOOSTER', 'DAILY_REWARD', 'COSMETIC_UNLOCK'];
 
 function Overview() {
@@ -131,21 +137,50 @@ function AnalyticsAdmin() {
   );
 }
 
+function Online() {
+  const [ok, setOk] = useState(null);
+  useEffect(() => { getMeta().then(() => setOk(true)).catch(() => setOk(false)); }, []);
+  return <span className={`adm-online ${ok === false ? 'off' : ''}`}><i />{ok === null ? 'Checking' : ok ? 'Online' : 'Offline'}</span>;
+}
+
 export default function Admin() {
   useTitle('Admin');
+  const { user } = useAuth();
+  const nav = useNavigate();
   const { pathname } = useLocation();
-  const current = NAV.find(([to]) => pathname.replace(/\/$/, '') === to) || NAV[0];
+  const current = NAV.slice().reverse().find(([to]) => pathname === to || pathname.startsWith(to + '/')) || NAV[0];
+  const [q, setQ] = useState('');
   return createPortal(
     <div className="adm">
       <aside className="adm-side">
-        <div className="adm-brand"><span className="adm-logo">🍎</span><div><b>{GAME_NAME}</b><small>Admin console</small></div></div>
-        <nav>{NAV.map(([to, label, ic]) => <NavLink key={to} end to={to}><span>{ic}</span>{label}</NavLink>)}</nav>
-        <Link to="/dashboard" className="adm-back">← Back to game</Link>
+        <div className="adm-brand"><span className="adm-logo">🐛</span><div><b>{GAME_NAME}</b><small>Admin panel</small></div></div>
+        <nav>{NAV.map(([to, label, ic]) => <NavLink key={to} end={to === '/admin'} to={to}><span>{ic}</span>{label}</NavLink>)}</nav>
+        <div className="adm-ver"><b>Game version</b><span>v1.0.0</span><Online /></div>
       </aside>
       <section className="adm-main">
-        <header className="adm-top"><h1>{current[1]}</h1><span className="adm-live"><i />Live data</span></header>
+        <header className="adm-top">
+          <form onSubmit={(e) => { e.preventDefault(); nav(`/admin/players?q=${encodeURIComponent(q)}`); }} role="search">
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search players by name or email" aria-label="Search players" />
+          </form>
+          <Link to="/dashboard" className="adm-back">← Back to game</Link>
+          <div className="adm-me"><span className="adm-ava">{(user.name || '?').slice(0, 1).toUpperCase()}</span><div><b>{user.name}</b><small>Admin</small></div></div>
+        </header>
         <div className="adm-body">
-          <Routes><Route index element={<Overview />} /><Route path="economy" element={<EconomyAdmin />} /><Route path="rewards" element={<RewardsAdmin />} /><Route path="analytics" element={<AnalyticsAdmin />} /><Route path="levels" element={<LevelEditor />} /></Routes>
+          {pathname !== '/admin' && <h1 className="adm-title">{current[2]} {current[1]}</h1>}
+          <Routes>
+            <Route index element={<Dashboard />} />
+            <Route path="players" element={<Players />} />
+            <Route path="levels" element={<Levels />} />
+            <Route path="sessions" element={<Sessions />} />
+            <Route path="wallet" element={<Wallet />} />
+            <Route path="rewards" element={<RewardsAdmin />} />
+            <Route path="ads" element={<Ads />} />
+            <Route path="leaderboard" element={<AdminLeaderboard />} />
+            <Route path="achievements" element={<AdminAchievements />} />
+            <Route path="economy" element={<><Overview /><h3 className="section-title">Economy controls</h3><EconomyAdmin /></>} />
+            <Route path="analytics" element={<AnalyticsAdmin />} />
+            <Route path="settings" element={<Settings />} />
+          </Routes>
         </div>
       </section>
     </div>,
