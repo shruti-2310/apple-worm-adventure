@@ -8,53 +8,65 @@ import { useEffect, useState } from 'react';
 import { getHistory } from '../services/gameService';
 import { GAME_NAME } from '../config/gameConfig';
 import Icon from '../components/Icon';
+import { WormFace, WormBar } from '../components/RewardArt';
 import { TOTAL_LEVELS } from '../game/core/levels';
 
 function History() {
   const [rows, setRows] = useState(null);
+  const [all, setAll] = useState(false);
   useEffect(() => { getHistory().then((d) => setRows(d.history)).catch(() => setRows([])); }, []);
   if (!rows) return null;
   return (
-    <>
-      <h3 className="section-title">Game history</h3>
-      <div className="card list table">
-        <div className="list-row head">{['Level', 'Date', 'Score', 'Moves', 'Stars', 'Apples', 'Revives', 'Boosters', 'Coins'].map((h) => <span key={h}>{h}</span>)}</div>
-        {!rows.length && <p className="muted pad">No completed games yet.</p>}
-        {rows.map((r) => (
-          <div key={r.id} className="list-row">
-            <b>{r.daily ? 'Daily' : r.custom ? 'Custom' : r.levelId}</b><span className="muted small">{new Date(r.completedAt).toLocaleDateString()}</span><b>{r.score.toLocaleString()}</b>
-            <span>{r.moves}</span><span>{'★'.repeat(r.stars)}</span><span>{r.apples}</span><span>{r.revives}</span><span>{r.boosters}</span><span>{r.coinsEarned}</span>
-          </div>
-        ))}
-      </div>
-    </>
+    <section className="lb-list prof-hist" aria-label="Game history">
+      <h3 className="cp-tab">📖 Game history</h3>
+      {!rows.length && <p className="lb-empty">No completed games yet. Finish a level and it will appear here.</p>}
+      {(all ? rows : rows.slice(0, 5)).map((r) => (
+        <div key={r.id} className="lb-row ph">
+          <b className="n">{r.daily ? 'Daily' : r.custom ? 'Custom' : `L${r.levelId}`}</b>
+          <span className="nm">{r.score.toLocaleString()} pts<small className="hs">{new Date(r.completedAt).toLocaleDateString()} · {r.moves} moves · {r.apples} apples</small></span>
+          <span className="stars">{'★'.repeat(r.stars) || '–'}</span>
+          <b className="sc2">+{r.coinsEarned} 🪙</b>
+        </div>
+      ))}
+      {rows.length > 5 && <button className="btn btn-yellow lb-cta" onClick={() => setAll((v) => !v)}>{all ? 'Show less' : `Show all ${rows.length} games`}</button>}
+    </section>
   );
 }
 
 export function Profile() {
   useTitle('Profile');
   const { user } = useAuth();
+  const pct = Math.round((user.completedLevels / TOTAL_LEVELS) * 100);
+  const stats = [['🗺️', 'Levels', `${user.completedLevels}/${TOTAL_LEVELS}`], ['⭐', 'Stars', user.totalStars], ['🏆', 'Score', user.totalScore.toLocaleString()], ['🍎', 'Apples', user.applesCollected], ['🪙', 'Coins', user.coins.toLocaleString()], ['🔥', 'Streak', `${user.dailyStreak} (best ${user.bestStreak})`]];
   return (
-    <div className="fill narrow">
-      <div className="card profile">
-        <div className="avatar">{user.name.slice(0, 1).toUpperCase()}</div>
-        <div><h2>{user.name}</h2><p className="muted">{user.email}</p><p className="muted small">Playing since {new Date(user.createdAt).toLocaleDateString()}</p></div>
-      </div>
-      <div className="stat-grid">
-        {[['Levels completed', `${user.completedLevels}/${TOTAL_LEVELS}`], ['Stars', user.totalStars], ['Score', user.totalScore.toLocaleString()], ['Apples', user.applesCollected], ['Coins', user.coins], ['Daily streak', `${user.dailyStreak} (best ${user.bestStreak})`]].map(([l, v]) => (
-          <div key={l} className="card stat"><b>{v}</b><span className="muted">{l}</span></div>
-        ))}
-      </div>
-      <div className="row-buttons"><Link className="btn btn-secondary" to="/wallet">Wallet</Link><Link className="btn btn-secondary" to="/achievements">Achievements</Link><Link className="btn btn-secondary" to="/rewards">Reward history</Link></div>
+    <div className="fill prof">
+      <section className="prof-hero">
+        <div className="prof-ava"><WormFace name={user.name} hat="crown" size={120} clip /></div>
+        <div className="prof-id">
+          <span className="rw-eyebrow">Player profile</span>
+          <h2>{user.name}</h2>
+          <p>{user.email}</p>
+          <small>Playing since {new Date(user.createdAt).toLocaleDateString()}</small>
+          <div className="prof-prog"><WormBar pct={pct} /><span>{pct}% of the adventure done</span></div>
+        </div>
+      </section>
+      <section className="cp-board prof-stats" aria-label="Stats">
+        <h3 className="cp-tab">📊 My stats</h3>
+        <div className="prof-grid">
+          {stats.map(([ic, l, v]) => <div key={l} className="prof-stat"><span className="ic" aria-hidden="true">{ic}</span><b>{v}</b><small>{l}</small></div>)}
+        </div>
+      </section>
+      <div className="rw-tabs prof-links"><Link to="/wallet"><span aria-hidden="true">👛</span>Wallet</Link><Link to="/achievements"><span aria-hidden="true">🎖️</span>Achievements</Link><Link to="/rewards"><span aria-hidden="true">🎁</span>Rewards</Link></div>
       <History />
     </div>
   );
 }
 
-function Toggle({ label, on, onChange, hint }) {
+function Toggle({ label, on, onChange, hint, icon }) {
   return (
-    <label className="toggle-row">
-      <span><b>{label}</b>{hint && <small className="muted"> {hint}</small>}</span>
+    <label className={`toggle-row set-row ${on ? 'is-on' : ''}`}>
+      <span className="set-ic" aria-hidden="true">{icon}</span>
+      <span className="set-tx"><b>{label}</b>{hint && <small>{hint}</small>}</span>
       <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} />
       <i className="switch" aria-hidden="true" />
     </label>
@@ -66,13 +78,18 @@ export function Settings() {
   const prefs = useAudioPrefs();
   const [fail, setFail] = useState(() => { try { return localStorage.getItem(SIM_FAIL_KEY) === '1'; } catch { return false; } });
   return (
-    <div className="fill narrow">
-      <div className="card settings">
-        <Toggle label="Music" on={prefs.music} onChange={(v) => { audio.unlockAudio(); audio.setMusic(v); }} hint="Gentle background loop" />
-        <Toggle label="Sound effects" on={prefs.sound} onChange={(v) => { audio.setSound(v); audio.play('click'); }} hint="Clicks, apples, rewards" />
-        <Toggle label="Simulate ad load failure" on={fail} hint="Developer demo: shows the 'Unable to load reward ad' path" onChange={(v) => { setFail(v); try { localStorage.setItem(SIM_FAIL_KEY, v ? '1' : '0'); } catch { /* ignore */ } }} />
-      </div>
-      <p className="lead">{GAME_NAME} preferences are saved on this device.</p>
+    <div className="fill set">
+      <section className="cp-board set-board" aria-label="Sound">
+        <h3 className="cp-tab">🔊 Sound</h3>
+        <Toggle icon="🎵" label="Music" on={prefs.music} onChange={(v) => { audio.unlockAudio(); audio.setMusic(v); }} hint="Gentle background loop" />
+        <Toggle icon="🔔" label="Sound effects" on={prefs.sound} onChange={(v) => { audio.setSound(v); audio.play('click'); }} hint="Clicks, apples, rewards" />
+      </section>
+      <section className="cp-board set-board" aria-label="Developer">
+        <h3 className="cp-tab">🛠️ Developer demo</h3>
+        <Toggle icon="🎬" label="Simulate ad load failure" on={fail} hint="Shows the 'Unable to load reward ad' path" onChange={(v) => { setFail(v); try { localStorage.setItem(SIM_FAIL_KEY, v ? '1' : '0'); } catch { /* ignore */ } }} />
+      </section>
+      <p className="set-foot">{GAME_NAME} preferences are saved on this device.</p>
+      <div className="rw-tabs prof-links"><Link to="/help"><span aria-hidden="true">❓</span>Help</Link><Link to="/profile"><span aria-hidden="true">👤</span>Profile</Link></div>
     </div>
   );
 }

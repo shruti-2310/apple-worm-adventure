@@ -10,7 +10,7 @@ import { useEconomy } from '../context/EconomyContext';
 import { Spinner } from '../components/bits';
 import { useAuth } from '../context/AuthContext';
 import { getMeta } from '../services/gameService';
-import { Dashboard, Players, Sessions, Wallet, Ads, AdminLeaderboard, AdminAchievements, Levels, Settings } from './AdminPages';
+import { Dashboard, Players, Sessions, Wallet, Ads, AdminLeaderboard, AdminAchievements, Levels, Settings, DataTable, Who, Badge } from './AdminPages';
 
 const Tile = ({ l, v, sub }) => <div className="card stat"><span className="muted">{l}</span><b>{v}</b>{sub && <small className="muted">{sub}</small>}</div>;
 const NAV = [
@@ -102,13 +102,11 @@ function RewardsAdmin() {
   const [rows, setRows] = useState(null);
   useEffect(() => { get('/admin/rewards').then((d) => setRows(d.rewards)); }, []);
   if (!rows) return <Spinner />;
-  return (
-    <div className="card list table">
-      <div className="list-row head"><span>Player</span><span>Reward</span><span>Amount</span><span>Status</span><span>Event ID</span></div>
-      {rows.map((r) => <div key={r.id} className="list-row"><span>{r.user}</span><b>{r.rewardType}</b><span>{r.amount}{r.multiplier > 1 ? ` ×${r.multiplier}` : ''}</span><span>{r.status}</span><span className="muted small trunc">{r.adEventId}</span></div>)}
-      {!rows.length && <p className="muted pad">No reward transactions yet.</p>}
-    </div>
-  );
+  return <DataTable rows={rows} cols={[
+    { label: 'Player', render: (r) => <Who name={r.user} /> }, { label: 'Reward', render: (r) => <b>{r.rewardType}</b> },
+    { label: 'Amount', render: (r) => `${r.amount}${r.multiplier > 1 ? ` ×${r.multiplier}` : ''}` }, { label: 'Status', render: (r) => <Badge v={r.status} /> },
+    { label: 'Event ID', render: (r) => <span className="muted small trunc">{r.adEventId}</span> },
+  ]} empty="No reward transactions yet." />;
 }
 
 function AnalyticsAdmin() {

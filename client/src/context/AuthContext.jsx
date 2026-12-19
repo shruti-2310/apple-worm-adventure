@@ -3,7 +3,8 @@ import * as auth from '../services/authService';
 import { hasToken, setToken } from '../services/api';
 import { storageKey } from '../config/gameConfig';
 
-// Last known profile, only used to open the game while offline (the server stays the authority).
+// Last known profile. It opens the game instantly on a refresh and while offline; the server stays the authority
+// (every request is still checked there, and the real profile replaces this copy a moment later).
 const USER_KEY = storageKey('user');
 const cache = (u) => {
   try {
@@ -24,8 +25,8 @@ const Ctx = createContext(null);
 export const useAuth = () => useContext(Ctx);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(hasToken());
+  const [user, setUser] = useState(() => (hasToken() ? cached() : null));
+  const [loading, setLoading] = useState(() => hasToken() && !cached());
 
   const refresh = useCallback(async () => {
     try {
@@ -34,8 +35,9 @@ export function AuthProvider({ children }) {
       setUser(u);
       return u;
     } catch (e) {
-      const last = e.status === 0 ? cached() : null;
-      setUser(last);
+      // Only a rejected login (401) signs the player out. A slow or unreachable server keeps the last known profile.
+      const last = e.status === 401 ? null : cached();
+      setUser((prev) => (e.status === 401 ? null : prev || last));
       return last;
     }
   }, []);
@@ -57,8 +59,8 @@ export function AuthProvider({ children }) {
       loading,
       refresh,
       patchUser: (p) => setUser((u) => (u ? { ...u, ...p } : u)),
-      login: async (e, p) => setUser(await auth.login(e, p)),
-      register: async (n, e, p) => setUser(await auth.register(n, e, p)),
+      login: async (e, p) => { const u = await auth.login(e, p); cache(u); setUser(u); },
+      register: async (n, e, p) => { const u = await auth.register(n, e, p); cache(u); setUser(u); },
       logout: async () => {
         await auth.logout().catch(() => {});
         cache(null);

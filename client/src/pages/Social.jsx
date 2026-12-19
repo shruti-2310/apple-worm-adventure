@@ -1,9 +1,13 @@
+import { peek } from '../services/api';
+import { WormFace } from '../components/RewardArt';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTitle } from '../hooks/useTitle';
 import { getLeaderboard, getAchievements, getFriends, addFriend } from '../services/gameService';
 import { useToast } from '../context/ToastContext';
 import { Spinner } from '../components/bits';
+import { GAME_NAME } from '../config/gameConfig';
 
 function FriendCode({ onAdded }) {
   const toast = useToast();
@@ -14,17 +18,38 @@ function FriendCode({ onAdded }) {
     e.preventDefault();
     try {
       const r = await addFriend(code);
-      toast({ kind: 'success', title: `${r.name} added` });
+      toast({ kind: 'success', title: `${r.name} is now your friend` });
       setCode('');
       onAdded();
     } catch (ex) { toast({ kind: 'error', title: ex.message }); }
   };
+  const copy = async (text, ok) => {
+    try { await navigator.clipboard.writeText(text); toast({ kind: 'success', title: ok }); } catch { toast({ kind: 'error', title: 'Could not copy. Select the code and copy it by hand.' }); }
+  };
+  const share = async () => {
+    const text = `Join me in ${GAME_NAME}! Open ${window.location.origin}, then Ranks > Friends and add my friend code: ${mine}`;
+    if (navigator.share) { try { await navigator.share({ title: GAME_NAME, text }); return; } catch { /* cancelled */ } }
+    copy(text, 'Invite message copied. Paste it to your friend!');
+  };
   return (
-    <form className="card friend-code" onSubmit={add}>
-      <span>Your friend code <b>{mine}</b></span>
-      <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Friend's code" maxLength={8} aria-label="Friend's code" />
-      <button className="btn btn-primary btn-sm" disabled={code.trim().length !== 8}>Add friend</button>
-    </form>
+    <section className="fr-card" aria-label="Friends">
+      <div className="fr-mine">
+        <span className="fr-lbl">Your friend code</span>
+        <b className="fr-code" aria-live="polite">{mine}</b>
+        <div className="fr-btns">
+          <button type="button" className="btn btn-yellow" disabled={mine === '…'} onClick={() => copy(mine, 'Friend code copied')}>📋 Copy code</button>
+          <button type="button" className="btn btn-primary" disabled={mine === '…'} onClick={share}>📨 Invite a friend</button>
+        </div>
+      </div>
+      <form className="fr-add" onSubmit={add}>
+        <span className="fr-lbl">Got a friend's code?</span>
+        <div className="fr-row">
+          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="8-letter code" maxLength={8} aria-label="Friend's code" autoComplete="off" />
+          <button className="btn btn-primary" disabled={code.trim().length !== 8}>➕ Add friend</button>
+        </div>
+        <small>Adding a code makes you friends both ways.</small>
+      </form>
+    </section>
   );
 }
 
@@ -32,45 +57,72 @@ export function Leaderboard() {
   useTitle('Leaderboard');
   const { user } = useAuth();
   const [period, setPeriod] = useState('all');
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(() => peek(`/leaderboard?period=${period}`) || null);
   const [added, setAdded] = useState(0);
   useEffect(() => {
-    setData(null);
+    setData(peek(`/leaderboard?period=${period}`) || null);
     getLeaderboard(period).then(setData).catch(() => setData({ leaderboard: [], me: {} }));
   }, [period, added]);
-  const top = data && data.leaderboard.length >= 3;
+  // Always ten places: real players first, the rest are honest "open spot" slots (nothing is made up).
+  const real = data ? data.leaderboard.slice(0, 10) : [];
+  const places = Array.from({ length: 10 }, (_, i) => real[i] || null);
+  const HATS = ['crown', 'cap', 'top'];
+  const step = (i) => {
+    const r = places[i];
+    const size = i === 0 ? 150 : 118;
+    return (
+      <div key={r ? r.userId : `open${i}`} className={`lb-step s${i + 1} ${r ? '' : 'open'}`}>
+        <span className="lb-stars" aria-hidden="true">{'★'.repeat(3 - i)}</span>
+        {r ? <WormFace name={r.player} hat={HATS[i]} size={size} /> : <WormFace name="?" colors={['#d5dccd', '#a3ad9a']} size={size} />}
+        <div className="blk">
+          <span className="medal" aria-label={`Place ${i + 1}`}>{i + 1}</span>
+          <span className="nm">{r ? r.player : 'Open spot'}</span>
+          <span className="pts">{r ? `${r.score.toLocaleString()} pts` : 'could be you'}</span>
+        </div>
+      </div>
+    );
+  };
   return (
-    <div className="fill narrow">
-      <div className="seg-tabs" role="tablist" style={{ width: 'min(480px, 100%)' }}>
-        {[['all', 'All time'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['friends', 'Friends']].map(([k, l]) => <button key={k} role="tab" aria-selected={period === k} className={period === k ? 'on' : ''} onClick={() => setPeriod(k)}>{l}</button>)}
+    <div className="fill lb2">
+      <div className="rw-tabs lb-tabs" role="tablist">
+        {[['all', 'All time', '🌍'], ['weekly', 'Weekly', '📆'], ['monthly', 'Monthly', '🗓️'], ['friends', 'Friends', '🤝']].map(([k, l, ic]) => <button key={k} role="tab" aria-selected={period === k} className={period === k ? 'on' : ''} onClick={() => setPeriod(k)}><span aria-hidden="true">{ic}</span>{l}</button>)}
       </div>
       {period === 'friends' && <FriendCode onAdded={() => setAdded((n) => n + 1)} />}
-      {!data ? <Spinner /> : (
-        <>
-          {top && (
-            <div className="podium">
-              {[1, 0, 2].map((i) => { const r = data.leaderboard[i]; return (
-                <div key={r.userId} className={`card pod p${i + 1}`}>
-                  <span className="medal">{i + 1}</span>
-                  {i === 0 && <span className="crown" aria-hidden="true">👑</span>}
-                  <span className="nm">{r.player}</span>
-                  <b className="sc">{r.score.toLocaleString()}</b>
-                  <span className="muted small">★ {r.stars}</span>
-                </div>
-              ); })}
+      {!data ? <Spinner /> : period === 'friends' ? (
+        <section className="lb-list fr-list" aria-label="Friends board">
+          <h3 className="cp-tab">🤝 My friends</h3>
+          {real.length <= 1 ? (
+            <p className="lb-empty">No friends yet. Share your code above, or add a friend's code to see each other here.</p>
+          ) : real.map((r) => (
+            <div key={r.userId} className={`lb-row ${r.userId === user.id ? 'me' : ''}`}>
+              <b className="n">#{r.rank}</b><span className="av"><WormFace name={r.player} size={40} clip /></span><span className="nm">{r.player}{r.userId === user.id ? ' (You)' : ''}</span><span className="stars">★ {r.stars}</span><b className="sc2">{r.score.toLocaleString()}</b>
             </div>
-          )}
-          <div className="card me-rank"><span className="muted">Your rank</span><b>{data.me.rank ? `#${data.me.rank}` : '—'}</b><span className="muted">Your score</span><b>{(data.me.score || 0).toLocaleString()}</b></div>
-          <div className="card list table rank-list">
-            <div className="list-row head"><span>Rank</span><span>Player</span><span>Score</span><span>Stars</span><span>Levels</span></div>
-            {data.leaderboard.length === 0 && <p className="muted pad">No scores yet. Be the first!</p>}
-            {data.leaderboard.slice(top ? 3 : 0).map((r) => (
-              <div key={r.userId} className={`list-row ${r.userId === user.id ? 'me' : ''}`}>
-                <b>#{r.rank}</b><span>{r.player}{r.userId === user.id ? ' (You)' : ''}</span><b>{r.score.toLocaleString()}</b><span>{r.stars}</span><span>{r.levels}</span>
-              </div>
-            ))}
+          ))}
+        </section>
+      ) : (
+        <div className="lb-grid">
+          <div className="lb-pod">
+            <span className="lb-trophy" aria-hidden="true">🏆</span>
+            {[1, 0, 2].map(step)}
+            <span className="lb-confetti" aria-hidden="true">{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 96 + 2}%`, top: `${(i * 23) % 70 + 2}%`, background: ['#ff6a5a', '#ffd23f', '#5ac8a8', '#6fa8ff', '#ff8fc1'][i % 5], transform: `rotate(${i * 37}deg)` }} />)}</span>
           </div>
-        </>
+          <div className="lb-side">
+            <div className="lb-me"><span className="arrow">YOU ARE HERE</span><b className="rk">{data.me.rank ? `#${data.me.rank}` : '—'}</b><span className="av"><WormFace name={user.name} size={44} clip /></span><span className="who">{user.name} (You)</span><b className="pts">{(data.me.score || 0).toLocaleString()} pts</b></div>
+            <section className="lb-list">
+              <h3 className="cp-tab">🏅 Top Players</h3>
+              {places.slice(3).map((r, k) => r ? (
+                <div key={r.userId} className={`lb-row ${r.userId === user.id ? 'me' : ''}`}>
+                  <b className="n">#{r.rank}</b><span className="av"><WormFace name={r.player} size={40} clip /></span><span className="nm">{r.player}{r.userId === user.id ? ' (You)' : ''}</span><span className="stars">★ {r.stars}</span><b className="sc2">{r.score.toLocaleString()}</b>
+                </div>
+              ) : (
+                <div key={`open${k}`} className="lb-row open">
+                  <b className="n">#{k + 4}</b><span className="av"><WormFace name="?" colors={['#d5dccd', '#a3ad9a']} size={40} clip /></span><span className="nm">Open spot · play levels to claim it</span>
+                </div>
+              ))}
+              {real.length < 10 && <Link to="/levels" className="btn btn-primary lb-cta">Climb the board: play a level</Link>}
+            </section>
+          </div>
+        </div>
       )}
     </div>
   );
@@ -80,7 +132,7 @@ const ICONS = { FIRST_APPLE: '🍎', APPLE_COLLECTOR: '🧺', WORM_BEGINNER: '�
 
 export function Achievements() {
   useTitle('Achievements');
-  const [list, setList] = useState(null);
+  const [list, setList] = useState(() => peek('/achievements')?.achievements || null);
   const [filter, setFilter] = useState('all');
   useEffect(() => { getAchievements().then((d) => setList(d.achievements)).catch(() => setList([])); }, []);
   if (!list) return <Spinner />;
@@ -106,17 +158,17 @@ export function Achievements() {
         </div>
       </div>
       {shown.length === 0 && <p className="lead">Nothing here yet.</p>}
-      <div className="ach-grid">
+      <div className="hexwall">
         {shown.map((a) => {
-          const have = a.unlocked ? 1 : Math.min(a.progress?.have || 0, a.progress?.need || 1);
-          const need = a.unlocked ? 1 : a.progress?.need || 1;
+          const need = a.progress?.need || 1;
+          const have = a.unlocked ? need : Math.min(a.progress?.have || 0, need);
+          const pct = Math.round((have / need) * 100);
           return (
-            <div key={a.key} className={`card ach ${a.unlocked ? 'on' : ''}`}>
-              <div className="hex" aria-hidden="true">{ICONS[a.key] || '🏆'}</div>
+            <div key={a.key} className={`hx ${a.unlocked ? 'on' : ''}`} style={{ '--p': `${pct}%` }}>
+              <div className="hx-gem" aria-hidden="true"><div className="hx-in"><span>{ICONS[a.key] || '🏆'}</span></div></div>
               <b>{a.name}</b>
-              <p className="muted small">{a.description}</p>
-              <div className="bar"><div style={{ width: `${(have / need) * 100}%` }} /></div>
-              {a.unlocked ? <span className="ok">✓ Completed</span> : <span className="muted small">{have.toLocaleString()} / {need.toLocaleString()} · +{a.coins} coins</span>}
+              <p>{a.description}</p>
+              {a.unlocked ? <span className="hx-tag ok">✓ Completed</span> : <span className="hx-tag">{have.toLocaleString()} / {need.toLocaleString()} · +{a.coins} 🪙</span>}
             </div>
           );
         })}
