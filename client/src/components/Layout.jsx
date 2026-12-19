@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import Icon from './Icon';
 import Forest from './Forest';
 import { AppleIcon } from './Art';
-import { BG_WORLD } from '../economy/cosmetics';
+import { artOfLevel } from '../economy/cosmetics';
 import * as audio from '../game/audio';
 
 export function Logo({ small }) {
@@ -62,7 +62,7 @@ function TabBar() {
 export default function Layout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
-  const world = BG_WORLD[user?.cosmetics?.background] ?? 0;
+  const world = user ? artOfLevel(user.currentLevel || 1) : 0;
   const open = pathname === '/' || pathname === '/login' || pathname === '/register';
   return (
     <div className={`app ${user ? '' : 'guest'}`}>

@@ -249,6 +249,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok((await call('POST', '/friends', { code: mine }, D)).status === 200, 'friend added by code');
   const fb = await call('GET', '/leaderboard?period=friends', null, D);
   ok(fb.body.leaderboard.length === 2 && fb.body.leaderboard[0].player === 'Tester', 'friends board shows me and my friend');
+  const fb2 = await call('GET', '/leaderboard?period=friends', null, T);
+  ok(fb2.body.leaderboard.length === 2, 'friendship is two-way: the code owner sees the new friend too');
   const an2 = await call('GET', '/admin/analytics', null, A);
   ok(an2.body.allTime.sessionsPerUser > 0 && an2.body.events.some((e) => e.name === 'booster_used'), 'engagement metrics and booster event');
 

@@ -72,7 +72,7 @@ router.get('/leaderboard', protect, async (req, res) => {
   res.json({ period, leaderboard: rows.slice(0, limit), me: { rank: myRank, score: myScore, player: req.user.name } });
 });
 
-// Friends: each player has a random share code; adding a code puts that player on your friends board.
+// Friends: each player has a random share code; adding a code makes you friends both ways (each sees the other on their board).
 async function friendCodeOf(user) {
   if (user.friendCode) return user.friendCode;
   const code = crypto.randomBytes(4).toString('hex').toUpperCase();
@@ -89,10 +89,12 @@ router.post('/friends', protect, async (req, res) => {
   if (!other) throw new HttpError(404, 'No player with that friend code');
   if (String(other._id) === String(req.user._id)) throw new HttpError(400, 'That is your own code');
   await User.updateOne({ _id: req.user._id }, { $addToSet: { friends: other._id } });
+  await User.updateOne({ _id: other._id }, { $addToSet: { friends: req.user._id } });
   res.json({ name: other.name });
 });
 router.delete('/friends/:id', protect, async (req, res) => {
   await User.updateOne({ _id: req.user._id }, { $pull: { friends: req.params.id } }).catch(() => {});
+  await User.updateOne({ _id: req.params.id }, { $pull: { friends: req.user._id } }).catch(() => {});
   res.json({ ok: true });
 });
 

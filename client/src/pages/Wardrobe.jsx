@@ -1,3 +1,4 @@
+import { peek } from '../services/api';
 import { useCallback, useEffect, useState } from 'react';
 import WormMascot from '../components/WormMascot';
 import { HatPreview } from '../components/Hats';
@@ -45,7 +46,7 @@ export default function Wardrobe() {
   const { user, patchUser, refresh } = useAuth();
   const [tab, setTab] = useState('skin');
   const toast = useToast();
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(() => peek('/cosmetics') || null);
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => { getCosmetics().then(setData).catch((e) => toast({ kind: 'error', title: e.message })); }, [toast]);
   useEffect(load, [load]);

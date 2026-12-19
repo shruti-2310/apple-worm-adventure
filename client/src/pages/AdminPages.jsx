@@ -20,23 +20,62 @@ const ago = (d) => {
 };
 const fmt = (n) => Number(n || 0).toLocaleString();
 
-export function DataTable({ cols, rows, empty = 'Nothing here yet.' }) {
+export const PAGE_SIZE = 10;
+
+/** Previous / numbered pages / next, with a "Showing 1-10 of N" note. */
+export function Pager({ total, page, onPage, size = PAGE_SIZE }) {
+  const pages = Math.max(1, Math.ceil(total / size));
+  if (total <= size) return null;
+  const from = (page - 1) * size + 1;
+  const to = Math.min(total, page * size);
+  // 1 … 4 5 [6] 7 8 … 20
+  const nums = [...new Set([1, 2, page - 1, page, page + 1, pages - 1, pages])].filter((n) => n >= 1 && n <= pages).sort((x, y) => x - y);
   return (
-    <div className="adm-card adm-table">
+    <nav className="adm-pager" aria-label="Pages">
+      <span className="adm-pinfo">Showing <b>{fmt(from)}-{fmt(to)}</b> of <b>{fmt(total)}</b></span>
+      <div className="adm-pbtns">
+        <button type="button" className="pg" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Previous page">‹ Prev</button>
+        {nums.map((n, i) => (
+          <span key={n} className="pg-wrap">
+            {i > 0 && n - nums[i - 1] > 1 && <span className="pg-gap">…</span>}
+            <button type="button" className={`pg num ${n === page ? 'on' : ''}`} aria-current={n === page ? 'page' : undefined} onClick={() => onPage(n)}>{n}</button>
+          </span>
+        ))}
+        <button type="button" className="pg" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="Next page">Next ›</button>
+      </div>
+    </nav>
+  );
+}
+
+/** Avatar bubble + name (+ optional second line). */
+export const Who = ({ name, sub }) => (
+  <span className="adm-who"><i className="adm-av" aria-hidden="true">{String(name || '?').slice(0, 1).toUpperCase()}</i><span><b>{name || '-'}</b>{sub && <small className="adm-sub">{sub}</small>}</span></span>
+);
+
+/** Table that shows 10 rows per page. */
+export function DataTable({ cols, rows, empty = 'Nothing here yet.' }) {
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  useEffect(() => { setPage(1); }, [rows.length]);
+  const at = Math.min(page, pages);
+  const shown = rows.slice((at - 1) * PAGE_SIZE, at * PAGE_SIZE);
+  return (
+    <div className="adm-table">
       <div className="adm-scroll">
         <table>
           <thead><tr>{cols.map((c) => <th key={c.key || c.label}>{c.label}</th>)}</tr></thead>
           <tbody>
-            {rows.map((r, i) => <tr key={r.id || i}>{cols.map((c) => <td key={c.key || c.label}>{c.render ? c.render(r) : r[c.key]}</td>)}</tr>)}
-            {!rows.length && <tr><td colSpan={cols.length} className="adm-empty">{empty}</td></tr>}
+            {shown.map((r, i) => <tr key={r.id || i}>{cols.map((c) => <td key={c.key || c.label}>{c.render ? c.render(r) : r[c.key]}</td>)}</tr>)}
+            {!rows.length && <tr className="adm-none"><td colSpan={cols.length} className="adm-empty">{empty}</td></tr>}
           </tbody>
         </table>
       </div>
+      <Pager total={rows.length} page={at} onPage={setPage} />
     </div>
   );
 }
 
-const Badge = ({ v }) => <span className={`adm-badge b-${String(v).toLowerCase().replace(/[^a-z]/g, '')}`}>{v}</span>;
+export const Badge = ({ v }) => <span className={`adm-badge b-${String(v).toLowerCase().replace(/[^a-z]/g, '')}`}>{v}</span>;
 
 function useFetch(path, deps = []) {
   const [d, setD] = useState(null);
@@ -154,7 +193,7 @@ export function Players() {
       </form>
       {err ? <p className="adm-error">{err}</p> : !d ? <Spinner /> : (
         <DataTable rows={d.players} cols={[
-          { label: 'Player', render: (r) => <><b>{r.name}</b><small className="adm-sub">{r.email}</small></> },
+          { label: 'Player', render: (r) => <Who name={r.name} sub={r.email} /> },
           { label: 'Role', render: (r) => <Badge v={r.role} /> },
           { label: 'Level', key: 'level' }, { label: 'Completed', key: 'completed' },
           { label: 'Stars', key: 'stars' }, { label: 'Score', render: (r) => fmt(r.score) },
@@ -170,7 +209,7 @@ export function Sessions() {
   if (err) return <p className="adm-error">{err}</p>;
   if (!d) return <Spinner />;
   return <DataTable rows={d.sessions} cols={[
-    { label: 'Player', key: 'player' }, { label: 'Level', key: 'levelId' }, { label: 'Status', render: (r) => <Badge v={r.status} /> },
+    { label: 'Player', render: (r) => <Who name={r.player} /> }, { label: 'Level', key: 'levelId' }, { label: 'Status', render: (r) => <Badge v={r.status} /> },
     { label: 'Moves', key: 'moves' }, { label: 'Score', render: (r) => fmt(r.score) }, { label: 'Stars', key: 'stars' },
     { label: 'Coins', key: 'coins' }, { label: 'Time', render: (r) => (r.seconds == null ? '-' : `${r.seconds}s`) }, { label: 'Started', render: (r) => ago(r.started) },
   ]} empty="No game sessions yet." />;
@@ -181,7 +220,7 @@ export function Wallet() {
   if (err) return <p className="adm-error">{err}</p>;
   if (!d) return <Spinner />;
   return <DataTable rows={d.transactions} cols={[
-    { label: 'Player', key: 'player' }, { label: 'Type', render: (r) => <Badge v={r.type} /> },
+    { label: 'Player', render: (r) => <Who name={r.player} /> }, { label: 'Type', render: (r) => <Badge v={r.type} /> },
     { label: 'Amount', render: (r) => <b className={r.amount < 0 ? 'neg' : 'pos'}>{r.amount > 0 ? '+' : ''}{r.amount}</b> },
     { label: 'Balance after', key: 'balanceAfter' }, { label: 'Source', key: 'source' }, { label: 'Description', key: 'description' }, { label: 'When', render: (r) => ago(r.at) },
   ]} empty="No wallet transactions yet." />;
@@ -192,7 +231,7 @@ export function Ads() {
   if (err) return <p className="adm-error">{err}</p>;
   if (!d) return <Spinner />;
   return <DataTable rows={d.ads} cols={[
-    { label: 'Player', key: 'player' }, { label: 'Placement', key: 'placement' }, { label: 'Status', render: (r) => <Badge v={r.status} /> },
+    { label: 'Player', render: (r) => <Who name={r.player} /> }, { label: 'Placement', key: 'placement' }, { label: 'Status', render: (r) => <Badge v={r.status} /> },
     { label: 'Provider', render: (r) => r.provider || '-' }, { label: 'Reject reason', render: (r) => r.rejectReason || '-' }, { label: 'When', render: (r) => ago(r.at) },
   ]} empty="No ad opportunities yet." />;
 }
@@ -202,7 +241,7 @@ export function AdminLeaderboard() {
   useEffect(() => { getLeaderboard('all').then(setD).catch(() => setD({ leaderboard: [] })); }, []);
   if (!d) return <Spinner />;
   return <DataTable rows={d.leaderboard} cols={[
-    { label: 'Rank', render: (r) => <b>#{r.rank}</b> }, { label: 'Player', key: 'player' }, { label: 'Score', render: (r) => fmt(r.score) }, { label: 'Stars', key: 'stars' }, { label: 'Levels', key: 'levels' },
+    { label: 'Rank', render: (r) => <b>#{r.rank}</b> }, { label: 'Player', render: (r) => <Who name={r.player} /> }, { label: 'Score', render: (r) => fmt(r.score) }, { label: 'Stars', key: 'stars' }, { label: 'Levels', key: 'levels' },
   ]} empty="No scores yet." />;
 }
 

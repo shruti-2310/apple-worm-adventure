@@ -3,11 +3,10 @@ import { getDaily, claimDaily } from '../services/rewardService';
 import { getMissions, claimMission, getSpin, playSpin } from '../services/extrasService';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import Icon from './Icon';
+import { Chest, Coin, Apples, WormBar, WheelArt } from './RewardArt';
 import * as audio from '../game/audio';
 
-const COLORS = ['#ff7a59', '#ffd23f', '#5ac8a8', '#6fa8ff', '#c78bff', '#ff8fc1', '#9bd34a', '#ffb347'];
-
+/** The week as a shelf of treasure chests. Opened chests are claimed, the glowing one is today's. */
 export function DailyRow() {
   const { refresh } = useAuth();
   const toast = useToast();
@@ -26,20 +25,34 @@ export function DailyRow() {
   const cycle = d.table.length;
   const done = d.claimedToday ? ((d.streak - 1) % cycle) + 1 : d.streak % cycle;
   return (
-    <div className="card daily-card">
-      <div className="daily-head">
-        <div><h3>Daily login · {d.streak}-day streak</h3><p className="muted small">{d.claimedToday ? 'Claimed today. Come back tomorrow!' : `Today: ${d.todayCoins} coins`}</p></div>
-        <button className="btn btn-primary" disabled={d.claimedToday} onClick={claim}>{d.claimedToday ? 'Claimed' : 'Claim'}</button>
+    <section className="cp-shelf" aria-label="Daily login">
+      <h3 className="cp-tab">📅 Daily Login · {d.streak}-day streak 🔥</h3>
+      <div className="cp-plank" aria-hidden="true" />
+      <div className="cp-days">
+        {d.table.map((c, i) => {
+          const isDone = i < done;
+          const isNow = i === done && !d.claimedToday;
+          const state = isDone ? 'done' : isNow ? 'now' : i === cycle - 1 ? 'gift' : 'next';
+          return (
+            <div key={i} className={`cp-slot ${isDone ? 'done' : ''} ${isNow ? 'now' : ''}`}>
+              <span className="lbl">DAY {i + 1}</span>
+              <Chest state={state} />
+              {isNow
+                ? <button className="btn btn-primary cp-claim" onClick={claim}>Claim {d.todayCoins}</button>
+                : <div className="amt">{isDone ? 'Claimed' : <><Coin size={16} /> {c}</>}</div>}
+            </div>
+          );
+        })}
       </div>
-      <div className="daily-row">
-        {d.table.map((c, i) => (
-          <div key={i} className={`day ${i < done ? 'done' : ''} ${i === done && !d.claimedToday ? 'today' : ''}`}><span>Day {i + 1}</span><span className="ic" aria-hidden="true">{i < done ? '✅' : i === d.table.length - 1 ? '🎁' : '🪙'}</span><b>{c}</b></div>
-        ))}
-      </div>
-    </div>
+      {d.claimedToday && <p className="cp-note">Claimed today. Come back tomorrow for the next chest!</p>}
+    </section>
   );
 }
 
+const missionIcon = (t = '') => (/apple/i.test(t) ? '🍎' : /star/i.test(t) ? '⭐' : /streak/i.test(t) ? '🔥' : /score/i.test(t) ? '🏆' : /level/i.test(t) ? '🗺️' : '🎯');
+const TILT = ['-1.4', '1.2', '1', '-1'];
+
+/** Missions pinned to a wooden notice board, each with a worm crawling along its progress bar. */
 export function Missions() {
   const { refresh } = useAuth();
   const toast = useToast();
@@ -56,24 +69,26 @@ export function Missions() {
     } catch (e) { toast({ kind: 'error', title: e.message }); }
   };
   return (
-    <div>
-      <div className="card mission-card">
-        <h3 className="block-title">Missions</h3>
-        {list.map((m) => {
+    <section className="cp-board" aria-label="Daily missions">
+      <h3 className="cp-tab">🎯 Daily Missions</h3>
+      <div className="cp-notes">
+        {list.map((m, i) => {
+          const title = m.title || m.name;
           const need = m.need ?? m.target ?? 1;
           const have = Math.min(m.have ?? m.progress ?? 0, need);
           return (
-            <div className="mission" key={m.id}>
-              <div><b>{m.title || m.name}</b> <span className="muted small">+{m.coins} coins</span></div>
-              {m.claimed ? <span className="ok"><Icon name="check" size={14} /> Done</span>
-                : <button className="btn btn-primary btn-sm" disabled={!m.claimable} onClick={() => claim(m)}>Claim</button>}
-              <div className="bar"><div style={{ width: `${(have / need) * 100}%` }} /></div>
-              <span className="muted small">{have.toLocaleString()} / {need.toLocaleString()}</span>
+            <div key={m.id} className={`cp-note ${m.claimable ? 'ready' : ''} ${m.claimed ? 'claimed' : ''}`} style={{ '--r': `${TILT[i % 4]}deg` }}>
+              <div className="nh"><span className="ic" aria-hidden="true">{m.claimed ? '✅' : missionIcon(title)}</span><b>{title}</b><span className="rw">+{m.coins} <Coin size={15} /></span></div>
+              <div className="npr"><Apples filled={Math.round((have / need) * 5)} total={5} /><span>{have.toLocaleString()}/{need.toLocaleString()}</span></div>
+              <WormBar pct={(have / need) * 100} />
+              {m.claimed ? <span className="nbtn done">Done ✓</span>
+                : m.claimable ? <button className="btn btn-primary nbtn" onClick={() => claim(m)}>Claim reward</button>
+                  : <span className="nbtn wait">In progress</span>}
             </div>
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -87,8 +102,7 @@ export function Spin() {
   useEffect(() => { getSpin().then(setInfo).catch(() => {}); }, []);
   if (!info) return null;
   const segs = info.segments;
-  const n = segs.length;
-  const a = 360 / n;
+  const a = 360 / segs.length;
   const play = async () => {
     setBusy(true);
     try {
@@ -109,33 +123,16 @@ export function Spin() {
       getSpin().then(setInfo).catch(() => {});
     }
   };
-  const pt = (deg, r) => [100 + r * Math.sin((deg * Math.PI) / 180), 100 - r * Math.cos((deg * Math.PI) / 180)];
   return (
-    <div>
-      <div className="card spin-card">
-        <h3>Spin &amp; Win</h3>
-        <div className="wheel-wrap">
-          <i className="wheel-pin" />
-          <svg viewBox="0 0 200 200" className="wheel" style={{ transform: `rotate(${rot}deg)` }} aria-hidden="true">
-            <circle cx="100" cy="100" r="98" fill="#2a3550" />
-            {segs.map((s, i) => {
-              const [x1, y1] = pt(i * a, 92); const [x2, y2] = pt((i + 1) * a, 92);
-              const [tx, ty] = pt(i * a + a / 2, 66);
-              return (
-                <g key={i}>
-                  <path d={`M100 100 L${x1} ${y1} A92 92 0 0 1 ${x2} ${y2}Z`} fill={COLORS[i % COLORS.length]} stroke="#fff" strokeWidth="1.5" />
-                  <text x={tx} y={ty} textAnchor="middle" dominantBaseline="middle" fontSize="13" fontWeight="700" fill="#2b1d0a" transform={`rotate(${i * a + a / 2} ${tx} ${ty})`}>{s.coins ?? s}</text>
-                </g>
-              );
-            })}
-            <circle cx="100" cy="100" r="13" fill="#ffd76a" stroke="#fff" strokeWidth="3" />
-          </svg>
-        </div>
-        <div>
-                    <p className="muted small">One free spin every day. The server picks the prize.</p>
-          <button className="btn btn-yellow btn-lg" disabled={busy || !info.canSpin} onClick={play}>{busy ? 'Spinning…' : info.canSpin ? 'Spin now' : 'Come back tomorrow'}</button>
-        </div>
+    <section className="cp-spin" aria-label="Spin and win">
+      <span className="spark s1" aria-hidden="true">✦</span><span className="spark s2" aria-hidden="true">✧</span><span className="spark s3" aria-hidden="true">✧</span><span className="spark s4" aria-hidden="true">✦</span>
+      <h3 className="cp-flag">{info.canSpin ? 'FREE SPIN READY!' : 'SPIN & WIN'}</h3>
+      <div className="wheel-wrap">
+        <i className="wheel-pin" />
+        <WheelArt segments={segs} rot={rot} />
       </div>
-    </div>
+      <p className="cp-sub">The server picks the prize, so every spin is fair.</p>
+      <button className="btn btn-yellow btn-lg" disabled={busy || !info.canSpin} onClick={play}>{busy ? 'Spinning…' : info.canSpin ? 'SPIN NOW' : 'Come back tomorrow'}</button>
+    </section>
   );
 }
