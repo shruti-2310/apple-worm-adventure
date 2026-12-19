@@ -75,6 +75,10 @@ All values are stored in MongoDB (`economyconfigs`) over defaults in [economyDef
 ## 7. Rewarded ads
 Rewarded ads are opt-in only and every level can be finished without ads. One optional, skippable **interstitial** slot exists (a mock "sponsored break", labelled as a demo). The server decides whether it may show (`POST /api/ads/interstitial`): only when a level-complete screen is closed, at most once every `interstitial.everyNLevels` levels, never inside the `interstitial.cooldownSeconds` cooldown (default 120 s) and never within `minSecondsAfterRewarded` of a rewarded ad. It never appears during play or before a restart. All values are editable under Admin -> Economy. Both providers (`mock`, `mock-video`) are **mocks**, labelled in the UI; neither is a real ad network. `rewardedAd.secondProviderPercent` splits traffic between them.
 
+**Why the ad provider is a mock:** a real web rewarded-ad network needs an approved domain and a publisher account, which is not possible in a local/internship setup. The brief allows a provider abstraction with a mock integration (section 111), so the architecture is the real thing and only the provider is simulated: game -> ad placement -> provider adapter -> reward verification -> backend -> ledger -> reward.
+
+**Plugging in a real provider later:** (1) load the provider's SDK in [rewardService.js](client/src/services/rewardService.js) instead of the mock player; (2) implement signature / event verification for that provider in [adProviderAdapter.js](server/services/ads/adProviderAdapter.js); (3) keep everything after verification as it is (caps, cooldown, idempotency, ledger). Secrets (API keys, publisher id) belong in the host's environment variables, never in git.
+
 ## 8. Ad placements
 `REVIVE, DOUBLE_SCORE, DOUBLE_COINS, EXTRA_MOVES, HINT, BOOSTER, DAILY_REWARD, COSMETIC_UNLOCK`
 
