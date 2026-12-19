@@ -173,7 +173,7 @@ Setup used:
 | ![Mobile gameplay](docs/screenshots/m-game.png) | |
 
 ## 18. Demo video
-Not recorded yet.
+Watch the full demo (about 6 minutes, captions only): https://youtu.be/0W9dmNGpAco
 
 ## 19. Known limitations
 - The ad provider is a mock. A real network with server-side verification plugs in through `services/ads/`.
