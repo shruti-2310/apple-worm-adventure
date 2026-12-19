@@ -161,12 +161,16 @@ Setup used:
 | | |
 |---|---|
 | ![Landing](docs/screenshots/landing.png) | ![Dashboard](docs/screenshots/dashboard.png) |
-| ![Levels](docs/screenshots/levels.png) | ![Level complete](docs/screenshots/complete.png) |
-| ![Daily challenge](docs/screenshots/challenge-done.png) | ![Wardrobe](docs/screenshots/wardrobe.png) |
-| ![Rewards](docs/screenshots/rewards.png) | ![Leaderboard](docs/screenshots/leaderboard.png) |
+| ![Levels](docs/screenshots/levels.png) | ![Clockwork Grove worlds](docs/screenshots/levels-finale.png) |
+| ![Level complete](docs/screenshots/complete.png) | ![Daily challenge](docs/screenshots/challenge-done.png) |
+| ![Timed level with Time apple](docs/screenshots/timed.png) | ![Rotating spikes, bricks and Time apples](docs/screenshots/obstacles.png) |
+| ![Wardrobe](docs/screenshots/wardrobe.png) | ![Rewards](docs/screenshots/rewards.png) |
+| ![Leaderboard](docs/screenshots/leaderboard.png) | ![Badges](docs/screenshots/achievements.png) |
+| ![Wallet](docs/screenshots/wallet.png) | ![Profile](docs/screenshots/profile.png) |
 | ![Admin analytics](docs/screenshots/admin-analytics.png) | ![Admin economy](docs/screenshots/admin-economy.png) |
-| ![Profile](docs/screenshots/profile.png) | ![Mobile](docs/screenshots/m-dashboard.png) |
-| ![New obstacles](docs/screenshots/obstacles.png) | ![Level editor](docs/screenshots/level-editor.png) |
+| ![Admin players (paged lists)](docs/screenshots/admin-players.png) | ![Level editor](docs/screenshots/level-editor.png) |
+| ![Mobile home](docs/screenshots/m-dashboard.png) | ![Mobile levels](docs/screenshots/m-levels.png) |
+| ![Mobile gameplay](docs/screenshots/m-game.png) | |
 
 ## 18. Demo video
 Not recorded yet.
