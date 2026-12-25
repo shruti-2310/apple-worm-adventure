@@ -116,7 +116,7 @@ export function Leaderboard() {
                 </div>
               ) : (
                 <div key={`open${k}`} className="lb-row open">
-                  <b className="n">#{k + 4}</b><span className="av"><WormFace name="?" colors={['#d5dccd', '#a3ad9a']} size={40} clip /></span><span className="nm">Open spot · play levels to claim it</span>
+                  <b className="n">#{k + 4}</b><span className="av"><WormFace name="?" colors={['#d5dccd', '#a3ad9a']} size={40} clip /></span><span className="nm">Open spot<small className="hint"> · play levels to claim it</small></span>
                 </div>
               ))}
               {real.length < 10 && <Link to="/levels" className="btn btn-primary lb-cta">Climb the board: play a level</Link>}
